@@ -13,13 +13,13 @@ export const ColophonFooter: React.FC<Props> = ({
   lastRunTime,
 }) => {
   const { t } = useI18n();
-  const [storagePath, setStoragePath] = React.useState('瀏覽器本機儲存區（localStorage）');
+  const [storagePath, setStoragePath] = React.useState('—');
 
   React.useEffect(() => {
     const dc = (window as any).desktopControl;
     if (dc?.getPaths) {
       dc.getPaths()
-        .then((p: { userData: string }) => p?.userData && setStoragePath(`${p.userData}\\Local Storage`))
+        .then((p: { userData: string }) => p?.userData && setStoragePath(`${p.userData}\\trade.db`))
         .catch(() => {});
     }
   }, []);

@@ -25,18 +25,6 @@ contextBridge.exposeInMainWorld('desktopControl', {
   },
 });
 
-contextBridge.exposeInMainWorld('authControl', {
-  getSession: () => ipcRenderer.invoke('auth-get-session'),
-  saveSession: (session) => ipcRenderer.invoke('auth-save-session', session),
-  clearSession: () => ipcRenderer.invoke('auth-clear-session'),
-  openWebLogin: () => ipcRenderer.invoke('auth-open-web-login'),
-  onAuthGranted: (callback) => {
-    const handler = (_event, session) => callback(session);
-    ipcRenderer.on('admin-auth-granted', handler);
-    return () => ipcRenderer.removeListener('admin-auth-granted', handler);
-  },
-});
-
 contextBridge.exposeInMainWorld('bridgeControl', {
   getSharedData: () => ipcRenderer.invoke('bridge-get-data'),
   addProspect: (item) => ipcRenderer.invoke('bridge-add-prospect', item),
@@ -61,4 +49,13 @@ contextBridge.exposeInMainWorld('crawlerControl', {
     ipcRenderer.on('crawler-new-item', handler);
     return () => ipcRenderer.removeListener('crawler-new-item', handler);
   }
+});
+
+contextBridge.exposeInMainWorld('tradeControl', {
+  call: (method, ...args) => ipcRenderer.invoke('trade', method, args),
+  onEvent: (callback) => {
+    const handler = (_event, e) => callback(e);
+    ipcRenderer.on('trade-event', handler);
+    return () => ipcRenderer.removeListener('trade-event', handler);
+  },
 });

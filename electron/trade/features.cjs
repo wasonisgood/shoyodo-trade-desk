@@ -95,4 +95,22 @@ function bigrams(s) {
   return out;
 }
 
-module.exports = { parseEra, extract, bigrams, normalizeTitle, volumes, toHalf, FEATURE_NAMES, FEATURE_VERSION };
+const GENERIC = /^(?:戦前(?:の?(?:資料|教科書|古書))?|古書|和本|古典籍|古本|貴重|希少|稀少|レア|当時物|送料.*|即決|美品|中古|資料|歴史資料|アンティーク|まとめ|セット|時代|昔の本|明治|大正|昭和(?:初期)?)$/;
+/** 由題名取出最能辨識該書的一兩個詞，作為成交相場查詢語彙；取不出時回空字串 */
+function titleQuery(raw) {
+  const words = toHalf(raw)
+    .replace(/【[^】]*】|\([^)]*\)/g, ' ')
+    .replace(/(?:明治|大正|昭和)\s*[0-9〇元一二三四五六七八九十拾廿]+\s*年?(?:\d+月)?(?:\d+日)?|\d{4}年|\d+(?:冊|巻|枚|点|版|頁)/g, ' ')
+    .split(/[\s\[\]『』「」《》〈〉|｜\/・、。,.★☆◆■●◎○!?~〜:;_\-—]+/)
+    .filter((w) => w.length >= 2 && !GENERIC.test(w) && !/^[\w.]+$/.test(w));
+  const out = [];
+  for (const w of words) {
+    if (out.join(' ').length + w.length > 22) break;
+    out.push(w);
+    if (out.length === 2 || out.join('').length >= 10) break;
+  }
+  if (!out.length && words[0]) out.push(words[0].slice(0, 22));
+  return out.join('').length >= 4 ? out.join(' ') : '';
+}
+
+module.exports = { titleQuery, parseEra, extract, bigrams, normalizeTitle, volumes, toHalf, FEATURE_NAMES, FEATURE_VERSION };

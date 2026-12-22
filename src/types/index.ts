@@ -2,16 +2,6 @@ export type SourceSite = 'kosho' | 'yahoo' | 'mercari';
 
 export type ListScope = 'regular' | 'private' | 'admin' | 'public';
 
-export interface AdminSession {
-  uid: string;
-  name: string;
-  email: string;
-  token: string;
-  role: string;
-  authorizedAt: number;
-  issuedBy?: string;
-}
-
 export interface RegularPatrolSchedule {
   intervalDays: number;
   lastRunAt: number;

@@ -7,6 +7,7 @@ import './styles/global.css';
 import './styles/parts.css';
 import './styles/editorial.css';
 import './styles/app-override.css';
+import './styles/trade.css';
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>

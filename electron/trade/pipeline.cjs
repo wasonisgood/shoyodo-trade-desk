@@ -469,15 +469,20 @@ class TradePipeline {
       if (!row) continue;
       const payload = this.payload(l, row, s);
       const hash = sha([l.state, payload]);
-      if (hash !== l.published_hash) out.push({ itemId: l.item_id, webId: l.web_id, state: l.state, payload, hash });
+      if (hash !== l.published_hash) out.push({ itemId: l.item_id, webId: l.web_id, state: l.state, prevState: l.published_state, payload, hash });
     }
     // 下架優先於上架：避免賣出買不到的書
     return out.sort((a, b) => (a.state === 'live') - (b.state === 'live'));
   }
 
-  ackPublish(itemId, { hash, state, error, ordered }) {
+  /** external：雲端文件已被人在網站後台改動（手動售出或刪除）——以網站為準，不覆寫 */
+  ackPublish(itemId, { hash, state, error, ordered, external }) {
     if (error) this.db.run('UPDATE listings SET error=? WHERE item_id=?', String(error).slice(0, 300), itemId);
     else if (ordered) this.setState(itemId, 'sold');
+    else if (external) {
+      this.setState(itemId, 'withdrawn', 'external');
+      this.db.run("UPDATE listings SET published_state='withdrawn',published_hash=NULL WHERE item_id=?", itemId);
+    }
     else this.db.run('UPDATE listings SET published_hash=?,published_state=?,published_at=?,error=NULL WHERE item_id=?', hash, state, this.now(), itemId);
     this.onEvent('trade-updated', { reason: 'publish' });
   }
@@ -512,7 +517,7 @@ class TradePipeline {
 
   /* ───── 訂單 → 採購 ───── */
 
-  /** orders：{ id, status, currency, createdAt, shipTo, lines:[{itemId,qty,unitPrice}] }，不含買家個資 */
+  /** orders：{ id, status, sandbox, currency, createdAt, shipTo, lines:[{itemId,qty,unitPrice}] }，不含買家個資 */
   syncOrders(orders) {
     const fresh = [];
     let touched = 0;
@@ -528,11 +533,11 @@ class TradePipeline {
         if (o.status === 'cancelled') stage = ['purchased', 'inbound'].includes(stage) ? 'return_stock' : 'cancelled';
         else if (o.status === 'delivered') stage = 'done';
         else if (o.status === 'shipped') stage = 'shipped';
-        else if (['paid', 'preparing'].includes(o.status) && stage === 'awaiting_payment') stage = 'to_buy';
+        else if (['paid', 'preparing'].includes(o.status) && stage === 'awaiting_payment' && !o.sandbox) stage = 'to_buy';
         this.db.run(
-          `INSERT INTO fulfilments(id,order_id,item_id,stage,order_status,amount,currency,ship_to,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)
+          `INSERT INTO fulfilments(id,order_id,item_id,stage,order_status,amount,currency,ship_to,note,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)
            ON CONFLICT(id) DO UPDATE SET stage=excluded.stage,order_status=excluded.order_status,updated_at=excluded.updated_at`,
-          id, o.id, l.item_id, stage, o.status, Math.round((line.unitPrice || 0) * (line.qty || 1)), o.currency ?? null, o.shipTo ?? null, o.createdAt || this.now(), this.now()
+          id, o.id, l.item_id, stage, o.status, Math.round((line.unitPrice || 0) * (line.qty || 1)), o.currency ?? null, o.shipTo ?? null, o.sandbox ? '測試付款的訂單，請勿採購' : '', o.createdAt || this.now(), this.now()
         );
         if (stage === 'cancelled') {
           // 取消後商店會自行回補庫存；來源仍在售才維持上架

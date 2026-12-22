@@ -1,15 +1,14 @@
-﻿import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 import { NavTab } from './HeaderNavigation';
-import { AdminSession } from '../types';
 
 interface Props {
   isRunning: boolean;
   onTriggerManualCrawl: () => void;
   onToggleScheduler: () => void;
   onSelectTab: (tab: NavTab) => void;
-  adminSession?: AdminSession | null;
-  onLogout?: () => void;
+  /** 已登入的商店管理者；未登入時只在本機運作 */
+  shopkeeperName?: string;
 }
 
 export const CustomWindowTitleBar: React.FC<Props> = ({
@@ -17,8 +16,7 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
   onTriggerManualCrawl,
   onToggleScheduler,
   onSelectTab,
-  adminSession,
-  onLogout,
+  shopkeeperName,
 }) => {
   const { lang, setLang, t } = useI18n();
   const [isMaximized, setIsMaximized] = useState(false);
@@ -117,21 +115,6 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
                     <span>更新を確認 (檢查更新)</span>
                   </div>
                 )}
-                {adminSession && onLogout && (
-                  <>
-                    <div className="dropdown-divider" />
-                    <div
-                      className="dropdown-item"
-                      onClick={() => {
-                        onLogout();
-                        setActiveMenu(null);
-                      }}
-                      style={{ color: 'var(--shu, #ad3a2a)' }}
-                    >
-                      <span>［ 鑑札解除・退室 ］</span>
-                    </div>
-                  </>
-                )}
                 <div className="dropdown-divider" />
                 <div className="dropdown-item" onClick={handleClose}>
                   <span>終了(X)</span>
@@ -192,6 +175,12 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
             </button>
             {activeMenu === 'view' && (
               <div className="menu-dropdown">
+                {(['appraisal', 'listings', 'orders', 'rules'] as const).map((k) => (
+                  <div key={k} className="dropdown-item" onClick={() => { onSelectTab(k); setActiveMenu(null); }}>
+                    <span>{t(`nav.${k}`)} ({t(`nav.${k}En`)})</span>
+                  </div>
+                ))}
+                <div className="dropdown-divider" />
                 <div
                   className="dropdown-item"
                   onClick={() => {
@@ -275,38 +264,13 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
 
       {/* 視窗右側：自繪和風細線視窗按鈕 */}
       <div className="titlebar-controls">
-        {adminSession ? (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '2px 8px',
-              border: '1px solid rgba(173, 58, 42, 0.4)',
-              color: 'var(--shu, #ad3a2a)',
-              fontSize: '0.72rem',
-              marginRight: 10,
-              letterSpacing: '0.05em',
-            }}
-            title="管理者鑑札認可中"
-          >
-            〔 鑑札：{adminSession.name} 〕
-          </span>
-        ) : (
-          <span
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              padding: '2px 8px',
-              border: '1px solid #555',
-              color: '#888',
-              fontSize: '0.72rem',
-              marginRight: 10,
-              letterSpacing: '0.05em',
-            }}
-          >
-            〔 未認證 〕
-          </span>
-        )}
+        <button
+          type="button"
+          onClick={() => onSelectTab('rules')}
+          style={{ padding: '2px 8px', border: '1px solid #666', color: '#b9b3a6', fontSize: '0.72rem', marginRight: 10, letterSpacing: '0.05em' }}
+        >
+          {shopkeeperName ? `商店：${shopkeeperName}` : t('ru.offline')}
+        </button>
         <button
           className="titlebar-btn"
           onClick={handleMinimize}

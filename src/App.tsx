@@ -1,12 +1,10 @@
-﻿import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
-  AdminSession,
   Booklist,
   CrawledItem,
   CrawlerConfig,
   CrawlLog,
   CustomCrawlRequest,
-  ListScope,
   REGULAR_LIST_ID,
   RunRecord,
   SharedBridgeData,
@@ -19,34 +17,23 @@ import { HeaderNavigation, NavTab } from './components/HeaderNavigation';
 import { ColophonFooter } from './components/ColophonFooter';
 import { BookModal } from './components/BookModal';
 import { OpeningSplashScreen } from './components/OpeningSplashScreen';
-import { AdminAuthGate } from './components/AdminAuthGate';
-import { verifyRemoteAdminStatus } from './lib/firebase';
-import {
-  tryAcquireRegularPatrolLock,
-  finishRegularPatrolLock,
-  syncCrawledItemsToFirestore,
-  subscribeToCloudProspects,
-  subscribeToPatrolSchedule,
-  saveBooklistToFirestore,
-  loadAccessibleBooklistsFromFirestore,
-  updateListScopeInFirestore,
-  toggleProspectPublicInFirestore,
-} from './lib/patrolSyncService';
 import { ResultsView } from './pages/ResultsView';
 import { SettingsView } from './pages/SettingsView';
 import { MonitorView } from './pages/MonitorView';
 import { CustomCrawlView } from './pages/CustomCrawlView';
+import { AppraisalView } from './pages/trade/AppraisalView';
+import { ListingsView } from './pages/trade/ListingsView';
+import { OrdersView } from './pages/trade/OrdersView';
+import { RulesView } from './pages/trade/RulesView';
+import { useCatalogue, useTrade } from './lib/useTrade';
 
-const STORAGE_KEY_ITEMS = 'shoyodo_archive_items_v1';
 const STORAGE_KEY_CONFIG = 'shoyodo_archive_config_v1';
 const STORAGE_KEY_CYCLES = 'shoyodo_archive_cycles_v1';
-const STORAGE_KEY_BRIDGE_FALLBACK = 'shoyodo_shared_bridge_v1';
 const STORAGE_KEY_NEXT_RUN = 'shoyodo_archive_next_run_at_v1';
 const STORAGE_KEY_LAST_RUN = 'shoyodo_archive_last_run_at_v1';
 const STORAGE_KEY_LISTS = 'shoyodo_archive_booklists_v1';
 const STORAGE_KEY_SELECTED_LIST = 'shoyodo_archive_selected_list_v1';
 const STORAGE_KEY_RUNS = 'shoyodo_archive_runs_v1';
-const STORAGE_KEY_ADMIN_AUTH = 'shoyodo_archive_admin_auth_v1';
 const RUNS_MAX = 500;
 
 const REGULAR_LIST: Booklist = { id: REGULAR_LIST_ID, name: '定期巡行', kind: 'regular', createdAt: 0 };
@@ -67,10 +54,6 @@ const mkLog = (level: CrawlLog['level'], message: string): CrawlLog => ({
   message,
 });
 
-// 舊版內建的示範品項（item-*）與模擬引擎產生的假品項（crawled-*）不是真實市場資料，載入時剔除
-const isFakeItem = (it: CrawledItem) =>
-  typeof it?.id === 'string' && (it.id.startsWith('item-') || it.id.startsWith('crawled-'));
-
 const readNumber = (key: string): number | null => {
   try {
     const v = localStorage.getItem(key);
@@ -89,141 +72,15 @@ const writeNumber = (key: string, value: number | null) => {
 };
 
 export const App: React.FC = () => {
-  const [currentTab, setCurrentTab] = useState<NavTab>('catalogue');
+  const [currentTab, setCurrentTab] = useState<NavTab>('appraisal');
   const [splashComplete, setSplashComplete] = useState<boolean>(false);
-  const [adminSession, setAdminSession] = useState<AdminSession | null>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ADMIN_AUTH);
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const { view: tradeView, shopkeeper, shopError, signOut } = useTrade();
 
-  // 本地永久持久化載入（關閉重開不遺失歷史爬取結果）
-  const [rawItems, setRawItems] = useState<CrawledItem[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY_ITEMS);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed))
-          // 舊資料沒有書單欄位：一律視為定期巡行收載
-          return parsed
-            .filter((it) => !isFakeItem(it))
-            .map((it: CrawledItem) =>
-              Array.isArray(it.listIds) && it.listIds.length > 0 ? it : { ...it, listIds: [REGULAR_LIST_ID] }
-            );
-      }
-    } catch (e) {
-      console.warn('載入台帳快取失敗，以空台帳啟動', e);
-    }
-    return [];
-  });
+  // 目錄存於本機資料庫，只寫入有變動的品項
+  const [rawItems, setRawItems] = useState<CrawledItem[]>([]);
+  useCatalogue(rawItems, setRawItems);
 
   const [selectedItemId, setSelectedItemId] = useState<string | null>(null);
-
-  const adminSessionRef = useRef<AdminSession | null>(adminSession);
-  adminSessionRef.current = adminSession;
-  const rawItemsRef = useRef<CrawledItem[]>(rawItems);
-  rawItemsRef.current = rawItems;
-
-  const handleLogout = useCallback(() => {
-    try {
-      localStorage.removeItem(STORAGE_KEY_ADMIN_AUTH);
-    } catch {}
-    const authControl = (window as any).authControl;
-    if (authControl?.clearSession) {
-      authControl.clearSession();
-    }
-    setAdminSession(null);
-  }, []);
-
-  const handleAdminAuthenticated = useCallback((session: AdminSession) => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ADMIN_AUTH, JSON.stringify(session));
-    } catch {}
-    const authControl = (window as any).authControl;
-    if (authControl?.saveSession) {
-      authControl.saveSession(session);
-    }
-    setAdminSession(session);
-  }, []);
-
-  // 啟動時檢查本機 Electron userData 儲存之鑑札，並遠端向 Firestore 驗證邊界條件
-  useEffect(() => {
-    const initSession = async () => {
-      let candidate = adminSession;
-      const authControl = (window as any).authControl;
-      if (!candidate && authControl?.getSession) {
-        try {
-          const loaded = await authControl.getSession();
-          if (loaded && loaded.uid) {
-            candidate = loaded;
-            setAdminSession(loaded);
-          }
-        } catch {}
-      }
-
-      if (candidate && candidate.uid) {
-        // 邊界條件：若管理者在雲端名錄已被除名，解除鑑札
-        const valid = await verifyRemoteAdminStatus(candidate.uid);
-        if (!valid) {
-          console.warn('管理員鑑札已失效（未在雲端管理名冊內），執行退室');
-          handleLogout();
-        }
-      }
-    };
-    initSession();
-  }, [handleLogout]);
-
-  // 管理者登入後，載入該管理員權限範圍內的所有雲端書單
-  useEffect(() => {
-    if (!adminSession) return;
-    loadAccessibleBooklistsFromFirestore(adminSession.uid).then((sharedLists) => {
-      if (sharedLists && sharedLists.length > 0) {
-        setBooklists((prev) => {
-          const existingIds = new Set(prev.map((l) => l.id));
-          const toAdd = sharedLists.filter((l) => !existingIds.has(l.id));
-          return [...prev, ...toAdd];
-        });
-      }
-    });
-  }, [adminSession]);
-
-  // 即時監聽雲端共同巡行品項與排程排他狀態
-  useEffect(() => {
-    const unsubItems = subscribeToCloudProspects((cloudItems) => {
-      if (!cloudItems || cloudItems.length === 0) return;
-      setRawItems((prev) => {
-        const itemMap = new Map<string, CrawledItem>();
-        prev.forEach((it) => itemMap.set(it.id, it));
-        cloudItems.forEach((it) => {
-          if (!itemMap.has(it.id)) {
-            itemMap.set(it.id, it);
-          } else {
-            const cur = itemMap.get(it.id)!;
-            itemMap.set(it.id, {
-              ...cur,
-              price: it.price || cur.price,
-              isPublic: it.isPublic ?? cur.isPublic,
-              bookmarked: cur.bookmarked || it.bookmarked,
-            });
-          }
-        });
-        return Array.from(itemMap.values()).sort((a, b) => (b.crawledAt || 0) - (a.crawledAt || 0));
-      });
-    });
-
-    const unsubSched = subscribeToPatrolSchedule((sched) => {
-      if (sched.nextRunAt) setNextRunAt(sched.nextRunAt);
-      if (sched.lastRunAt) setLastRunTime(sched.lastRunAt);
-    });
-
-    return () => {
-      unsubItems();
-      unsubSched();
-    };
-  }, []);
 
   // 書單（定期巡行固定一份 + 單次巡行自訂書單）
   const [booklists, setBooklists] = useState<Booklist[]>(() => {
@@ -355,7 +212,7 @@ export const App: React.FC = () => {
       id: 'init-1',
       timestamp: Date.now(),
       level: 'info',
-      message: '巡回台帳 実行環境を初期化しました。',
+      message: '商賣台帳 実行環境を初期化しました。',
     },
   ]);
 
@@ -379,7 +236,7 @@ export const App: React.FC = () => {
   const [now, setNow] = useState(() => Date.now());
   const nextRunSeconds = Math.max(0, Math.round((nextRunAt - now) / 1000));
 
-  // 連接跨應用資料橋樑 (Electron IPC 或 本地 HTTP 服務 fallback)
+  // 連接跨應用資料橋樑 (Electron IPC)
   useEffect(() => {
     const bridge = (window as any).bridgeControl;
     if (bridge && bridge.getSharedData) {
@@ -390,30 +247,8 @@ export const App: React.FC = () => {
         if (data) setBridgeData(data);
       });
       return unsub;
-    } else {
-      // 網頁開發模式或備援：從 HTTP 伺服器獲取
-      fetch('http://127.0.0.1:48123/api/shared')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (data) setBridgeData(data);
-        })
-        .catch(() => {
-          try {
-            const saved = localStorage.getItem(STORAGE_KEY_BRIDGE_FALLBACK);
-            if (saved) setBridgeData(JSON.parse(saved));
-          } catch (e) {}
-        });
     }
   }, []);
-
-  // 台帳品項永久持久化儲存
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY_ITEMS, JSON.stringify(rawItems));
-    } catch (e) {
-      console.error('儲存台帳至本地儲存區失敗:', e);
-    }
-  }, [rawItems]);
 
   // 巡行配置永久持久化儲存
   useEffect(() => {
@@ -525,9 +360,7 @@ export const App: React.FC = () => {
           return updated;
         }
 
-        // 全新品項：標記為新收錄並置頂収載，同時即時同步至雲端 Firestore 共享庫
-        const regularList = booklistsRef.current.find((l) => l.id === REGULAR_LIST_ID) || REGULAR_LIST;
-        syncCrawledItemsToFirestore([incomingItem], regularList, adminSessionRef.current).catch(() => {});
+        // 全新品項：標記為新收錄並置頂収載
         return [{ ...incomingItem, isNew: true }, ...prev];
       });
     });
@@ -569,12 +402,7 @@ export const App: React.FC = () => {
     mockCrawlerInstance
       .runCrawlCycle(cfg, { cycleNo, label: '定期巡行', listId: REGULAR_LIST_ID })
       .then(
-        (res) => {
-          finishRunRecord(recId, res);
-          if (adminSessionRef.current) {
-            finishRegularPatrolLock(adminSessionRef.current, res?.count || 0).catch(() => {});
-          }
-        },
+        (res) => finishRunRecord(recId, res),
         (err) => finishRunRecord(recId, null, err || 'error')
       )
       .finally(() => setRunningListId(null));
@@ -670,40 +498,6 @@ export const App: React.FC = () => {
     );
   };
 
-  // 書單公開範圍切換（私人 / 管理員共有 / 一般公開）
-  const handleUpdateListScope = useCallback((listId: string, newScope: 'private' | 'admin' | 'public') => {
-    if (listId === REGULAR_LIST_ID) return;
-    const targetList = booklists.find((l) => l.id === listId);
-    setBooklists((prev) =>
-      prev.map((l) => (l.id === listId ? { ...l, scope: newScope } : l))
-    );
-    updateListScopeInFirestore(listId, newScope, adminSessionRef.current, targetList?.name).catch(() => {});
-
-    // 若設定為一般公開，將該書單內所有品項在雲端標記為 isPublic: true
-    if (newScope === 'public') {
-      const itemsInList = rawItemsRef.current.filter((it) => (it.listIds || []).includes(listId));
-      itemsInList.forEach((it) => {
-        toggleProspectPublicInFirestore(it.id, true, it.listIds).catch(() => {});
-      });
-      setRawItems((prev) =>
-        prev.map((it) =>
-          (it.listIds || []).includes(listId) ? { ...it, isPublic: true, bookmarked: true } : it
-        )
-      );
-    }
-  }, [booklists]);
-
-  // 單一品項一鍵公開至前台「巡回書栞」
-  const handleToggleItemPublic = useCallback((item: CrawledItem) => {
-    const nextPublic = !item.isPublic;
-    setRawItems((prev) =>
-      prev.map((it) =>
-        it.id === item.id ? { ...it, isPublic: nextPublic, bookmarked: nextPublic ? true : it.bookmarked } : it
-      )
-    );
-    toggleProspectPublicInFirestore(item.id, nextPublic, item.listIds).catch(() => {});
-  }, []);
-
   const handleRenameList = (id: string, name: string) => {
     const trimmed = name.trim();
     if (!trimmed || id === REGULAR_LIST_ID) return;
@@ -784,60 +578,35 @@ export const App: React.FC = () => {
   // Feature 1: 採購候補登記 / 解除操作
   const handleToggleProspect = async (item: CrawledItem) => {
     const bridge = (window as any).bridgeControl;
-    if (item.isProspect) {
-      // 移除候補
-      if (bridge && bridge.removeProspect) {
-        const updated = await bridge.removeProspect(item.id);
-        if (updated) setBridgeData(updated);
-      } else {
-        // Fallback HTTP
-        await fetch(`http://127.0.0.1:48123/api/prospects/${item.id}`, { method: 'DELETE' }).catch(() => {});
-        setBridgeData((prev) =>
-          prev ? { ...prev, prospects: prev.prospects.filter((p) => p.id !== item.id) } : null
-        );
-      }
-    } else {
-      // 新增候補
-      const candidate = {
-        id: item.id,
-        title: item.title,
-        author: item.author,
-        publisher: item.publisher,
-        year: item.publishYear,
-        eraString: item.eraString,
-        price: item.price,
-        source: item.source,
-        externalUrl: item.externalUrl,
-        coverImage: item.coverImage,
-        addedAt: Date.now(),
-        status: 'candidate' as const,
-      };
-
-      if (bridge && bridge.addProspect) {
-        const updated = await bridge.addProspect(candidate);
-        if (updated) setBridgeData(updated);
-      } else {
-        await fetch('http://127.0.0.1:48123/api/prospects', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(candidate),
-        }).catch(() => {});
-        setBridgeData((prev) =>
-          prev ? { ...prev, prospects: [candidate, ...prev.prospects] } : null
-        );
-      }
-    }
+    if (!bridge) return;
+    const updated = item.isProspect
+      ? await bridge.removeProspect(item.id)
+      : await bridge.addProspect({
+          id: item.id,
+          title: item.title,
+          author: item.author,
+          publisher: item.publisher,
+          year: item.publishYear,
+          eraString: item.eraString,
+          price: item.price,
+          source: item.source,
+          externalUrl: item.externalUrl,
+          coverImage: item.coverImage,
+          addedAt: Date.now(),
+          status: 'candidate',
+        });
+    if (updated) setBridgeData(updated);
   };
 
   // Feature 1: 正式入庫至館藏 (實際到館確認後轉為 books)
   const handlePromoteToBook = async (item: CrawledItem, category = 'EDU', shelfMark?: string) => {
     const bookEntry = {
       id: `b-${Date.now()}`,
-      shelfMark: shelfMark || `${item.publishYear || 1935}-${category}-${Math.floor(Math.random() * 899 + 100)}`,
+      shelfMark: shelfMark || `${item.publishYear ?? 'ND'}-${category}-${Math.floor(Math.random() * 899 + 100)}`,
       title: item.title,
       author: item.author || '未記載',
       publisher: item.publisher || '未記載',
-      year: item.publishYear || 1935,
+      year: item.publishYear ?? null,
       category,
       condition: item.condition || 'good',
       acquiredAt: item.sellerName || '市場巡行採購',
@@ -845,26 +614,9 @@ export const App: React.FC = () => {
       forSale: false,
     };
 
-    const bridge = (window as any).bridgeControl;
-    if (bridge && bridge.promoteToBook) {
-      const updated = await bridge.promoteToBook(bookEntry);
-      if (updated) setBridgeData(updated);
-    } else {
-      await fetch('http://127.0.0.1:48123/api/books', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bookEntry),
-      }).catch(() => {});
-      setBridgeData((prev) =>
-        prev
-          ? {
-              ...prev,
-              books: [bookEntry, ...prev.books],
-              prospects: prev.prospects.filter((p) => p.id !== item.id && p.title !== item.title),
-            }
-          : null
-      );
-    }
+    const updated = await (window as any).bridgeControl?.promoteToBook(bookEntry);
+    if (!updated) return;
+    setBridgeData(updated);
 
     // 發送入庫成功通知
     const dt = (window as any).desktopControl;
@@ -889,16 +641,11 @@ export const App: React.FC = () => {
         onTriggerManualCrawl={handleTriggerManualCrawl}
         onToggleScheduler={handleToggleScheduler}
         onSelectTab={setCurrentTab}
-        adminSession={adminSession}
-        onLogout={handleLogout}
+        shopkeeperName={shopkeeper?.name}
       />
 
-      {/* 鑑札認證閘門：未持有有效管理員鑑札時，阻斷進入主台帳畫面 */}
-      {!adminSession ? (
-        <AdminAuthGate onAuthenticated={handleAdminAuthenticated} />
-      ) : (
-        /* 標題列以下才是可捲動區（捲軸不再貫穿深墨選單列） */
-        <div className="app-scroll-region">
+      {/* 標題列以下才是可捲動區（捲軸不再貫穿深墨選單列） */}
+      <div className="app-scroll-region">
           {/* 頂部天之細帶與報頭題字 */}
           <HeaderNavigation
             currentTab={currentTab}
@@ -909,12 +656,19 @@ export const App: React.FC = () => {
             nextRunSeconds={nextRunSeconds}
             onTriggerManualCrawl={handleTriggerManualCrawl}
             onToggleScheduler={handleToggleScheduler}
-            adminSession={adminSession}
-            onLogout={handleLogout}
+            counts={{
+              appraisal: (tradeView.count.list ?? 0) + (tradeView.count.review ?? 0),
+              listings: tradeView.listings.filter((l) => l.state === 'draft').length,
+              orders: tradeView.fulfilments.filter((f) => f.stage === 'to_buy').length,
+            }}
           />
 
       {/* 頁面主體 */}
       <main className="shell main-view-container">
+        {currentTab === 'appraisal' && <AppraisalView view={tradeView} />}
+        {currentTab === 'listings' && <ListingsView view={tradeView} signedIn={Boolean(shopkeeper)} />}
+        {currentTab === 'orders' && <OrdersView view={tradeView} signedIn={Boolean(shopkeeper)} />}
+        {currentTab === 'rules' && <RulesView view={tradeView} shopkeeper={shopkeeper} shopError={shopError} onSignOut={signOut} />}
         {currentTab === 'catalogue' && (
           <div className="page-view-transition">
             <ResultsView
@@ -925,11 +679,9 @@ export const App: React.FC = () => {
               onRenameList={handleRenameList}
               onDeleteList={handleDeleteList}
               onCreateList={handleCreateList}
-              onUpdateListScope={handleUpdateListScope}
               runningListId={runningListId}
               onSelectItem={(item) => setSelectedItemId(item.id)}
               onToggleBookmark={handleToggleBookmark}
-              onTogglePublic={handleToggleItemPublic}
             />
           </div>
         )}
@@ -988,8 +740,7 @@ export const App: React.FC = () => {
             totalCycles={totalCycles}
             lastRunTime={lastRunTime}
           />
-        </div>
-      )}
+      </div>
 
       {/* 詳細品目彈窗 */}
       {selectedItem && (
@@ -1002,7 +753,6 @@ export const App: React.FC = () => {
           onCreateList={handleCreateList}
           onToggleProspect={handleToggleProspect}
           onPromoteToBook={handlePromoteToBook}
-          onTogglePublic={handleToggleItemPublic}
         />
       )}
     </div>

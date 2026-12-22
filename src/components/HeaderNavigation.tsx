@@ -1,8 +1,7 @@
-﻿import React from 'react';
+import React from 'react';
 import { useI18n } from '../i18n';
-import { AdminSession } from '../types';
 
-export type NavTab = 'catalogue' | 'expedition' | 'settings' | 'monitor';
+export type NavTab = 'appraisal' | 'listings' | 'orders' | 'rules' | 'catalogue' | 'expedition' | 'settings' | 'monitor';
 
 interface Props {
   currentTab: NavTab;
@@ -13,8 +12,8 @@ interface Props {
   nextRunSeconds: number;
   onTriggerManualCrawl: () => void;
   onToggleScheduler: () => void;
-  adminSession?: AdminSession | null;
-  onLogout?: () => void;
+  /** 各商賣頁待處理的件數 */
+  counts: { appraisal: number; listings: number; orders: number };
 }
 
 export const HeaderNavigation: React.FC<Props> = ({
@@ -26,8 +25,7 @@ export const HeaderNavigation: React.FC<Props> = ({
   nextRunSeconds,
   onTriggerManualCrawl,
   onToggleScheduler,
-  adminSession,
-  onLogout,
+  counts,
 }) => {
   const { lang, setLang, t } = useI18n();
 
@@ -87,23 +85,6 @@ export const HeaderNavigation: React.FC<Props> = ({
               {t('status.btnRunNow')}
             </button>
 
-            {/* 管理者鑑札與退室 */}
-            {adminSession && (
-              <span className="tool" style={{ color: 'var(--shu)', fontWeight: 600 }}>
-                〔 鑑札：{adminSession.name} 〕
-              </span>
-            )}
-            {adminSession && onLogout && (
-              <button
-                className="tool linklike"
-                onClick={onLogout}
-                style={{ color: 'var(--ink-soft)', textDecoration: 'underline' }}
-                title="登出並解除鑑札"
-              >
-                ［ 退室 ］
-              </button>
-            )}
-
             {/* 語言切換 */}
             <span className="lang" role="group" aria-label="language">
               <button
@@ -135,6 +116,15 @@ export const HeaderNavigation: React.FC<Props> = ({
           </div>
 
           <nav className="mast-nav">
+            {(['appraisal', 'listings', 'orders', 'rules'] as const).map((k) => (
+              <button key={k} className={`nav-btn ${currentTab === k ? 'on' : ''}`} aria-current={currentTab === k ? 'page' : undefined} onClick={() => onSelectTab(k)}>
+                <span className="ja">
+                  {t(`nav.${k}`)}
+                  {k !== 'rules' && counts[k] > 0 ? ` (${counts[k]})` : ''}
+                </span>
+                <span className="en">{t(`nav.${k}En`)}</span>
+              </button>
+            ))}
             <button
               className={`nav-btn ${currentTab === 'catalogue' ? 'on' : ''}`}
               onClick={() => onSelectTab('catalogue')}

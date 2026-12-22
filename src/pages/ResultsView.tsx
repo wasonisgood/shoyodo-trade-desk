@@ -95,7 +95,7 @@ export const ResultsView: React.FC<Props> = ({
     return items.filter((item) => {
       if (selectedSite !== 'all' && item.source !== selectedSite) return false;
       if (onlyBookmarks && !item.bookmarked) return false;
-      if (onlyPublic && !item.isPublic) return false;
+      if (onTogglePublic && onlyPublic && !item.isPublic) return false;
       if (onlyWishMatches && !item.isWishMatch) return false;
       if (onlyMissing && item.inCollection) return false;
       if (onlyProspects && !item.isProspect) return false;
@@ -289,7 +289,7 @@ export const ResultsView: React.FC<Props> = ({
                 )}
 
                 {/* 書單公開範圍切換 */}
-                <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--hair)' }}>
+                {onUpdateListScope && <div style={{ marginTop: 10, paddingTop: 8, borderTop: '1px dashed var(--hair)' }}>
                   <div style={{ fontSize: '0.74rem', color: 'var(--ink-faint)', marginBottom: 4 }}>
                     公開範圍：
                   </div>
@@ -345,7 +345,7 @@ export const ResultsView: React.FC<Props> = ({
                       ※ 本清單品項已公開展示於前台「巡回書栞」。
                     </p>
                   )}
-                </div>
+                </div>}
               </div>
             )}
           </div>
@@ -437,14 +437,14 @@ export const ResultsView: React.FC<Props> = ({
                   <span>{t('cat.price1000')}</span>
                 </button>
               </li>
-              <li>
+              {onTogglePublic && <li>
                 <button
                   className={maxPriceFilter === 1500 ? 'on' : ''}
                   onClick={() => setMaxPriceFilter(1500)}
                 >
                   <span style={{ color: 'var(--shu)', fontWeight: 600 }}>{t('cat.price1500')}</span>
                 </button>
-              </li>
+              </li>}
             </ul>
           </div>
 

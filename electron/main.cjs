@@ -1,105 +1,25 @@
-﻿const { app, BrowserWindow, Menu, Tray, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Menu, Tray, ipcMain, shell, safeStorage } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const http = require('http');
 const os = require('os');
 const { execFile, spawn } = require('child_process');
 const { BrowserCrawlerEngine } = require('./browserCrawlerEngine.cjs');
+const { TradeService } = require('./trade/service.cjs');
+const { googleSignIn } = require('./trade/googleSignIn.cjs');
 
 // Windows 10/11 桌面 Toast 通知必備的 AppUserModelId
 // 必須與安裝程式寫入捷徑的 AppUserModelID 一致（installer/InstallerApp.cs）
 const APP_USER_MODEL_ID = 'com.shoyodo.tradedesk';
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
-// 註冊 Windows 自定義協定 shoyodo://
-if (process.defaultApp) {
-  if (process.argv.length >= 2) {
-    app.setAsDefaultProtocolClient('shoyodo', process.execPath, [path.resolve(process.argv[1])]);
-  }
-} else {
-  app.setAsDefaultProtocolClient('shoyodo');
-}
-
-// 單一實例鎖：重複開啟時不再啟動第二份（避免橋接 port 48123 被佔用），改為喚回既有視窗
+// 單一實例鎖：重複開啟時不再啟動第二份（避免兩份程式同時寫入資料庫），改為喚回既有視窗
 const gotSingleInstanceLock = app.requestSingleInstanceLock();
 if (!gotSingleInstanceLock) {
   app.quit();
   process.exit(0);
 }
 
-function adminSessionPath() {
-  return path.join(app.getPath('userData'), 'admin-session.json');
-}
-
-function saveAdminSession(session) {
-  try {
-    fs.writeFileSync(adminSessionPath(), JSON.stringify(session, null, 2), 'utf-8');
-  } catch (e) {
-    console.error('儲存鑑札認證失敗:', e);
-  }
-}
-
-function getAdminSession() {
-  try {
-    const p = adminSessionPath();
-    if (fs.existsSync(p)) {
-      return JSON.parse(fs.readFileSync(p, 'utf-8'));
-    }
-  } catch (e) {
-    console.error('讀取鑑札認證失敗:', e);
-  }
-  return null;
-}
-
-function clearAdminSession() {
-  try {
-    const p = adminSessionPath();
-    if (fs.existsSync(p)) {
-      fs.unlinkSync(p);
-    }
-  } catch (e) {
-    console.error('清除鑑札認證失敗:', e);
-  }
-}
-
-function handleProtocolUrl(urlStr) {
-  if (!urlStr || typeof urlStr !== 'string') return;
-  try {
-    const raw = urlStr.replace(/^shoyodo:\/\/?/, 'http://localhost/');
-    const parsed = new URL(raw);
-    const uid = parsed.searchParams.get('uid');
-    const name = parsed.searchParams.get('name') || '蕉葉堂管理者';
-    const email = parsed.searchParams.get('email') || '';
-    const token = parsed.searchParams.get('token') || '';
-    if (uid || token) {
-      const session = {
-        uid: uid || 'admin',
-        name: decodeURIComponent(name),
-        email: decodeURIComponent(email),
-        token,
-        role: 'admin',
-        authorizedAt: Date.now()
-      };
-      saveAdminSession(session);
-      if (mainWindow && !mainWindow.isDestroyed()) {
-        mainWindow.webContents.send('admin-auth-granted', session);
-        if (mainWindow.isMinimized()) mainWindow.restore();
-        if (!mainWindow.isVisible()) mainWindow.show();
-        mainWindow.focus();
-      }
-    }
-  } catch (e) {
-    console.error('解析協定連結失敗:', e);
-  }
-}
-
-app.on('second-instance', (_event, commandLine) => {
-  if (Array.isArray(commandLine)) {
-    const url = commandLine.find(arg => typeof arg === 'string' && arg.startsWith('shoyodo:'));
-    if (url) {
-      handleProtocolUrl(url);
-    }
-  }
+app.on('second-instance', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     if (mainWindow.isMinimized()) mainWindow.restore();
     if (!mainWindow.isVisible()) mainWindow.show();
@@ -107,17 +27,11 @@ app.on('second-instance', (_event, commandLine) => {
   }
 });
 
-app.on('open-url', (event, url) => {
-  event.preventDefault();
-  handleProtocolUrl(url);
-});
-
 let mainWindow = null;
-let crawlerInstance = null;
+let trade = null;
 let tray = null;
 let isQuitting = false;
 let toastWindow = null;
-let bridgeServer = null;
 
 // 共享中繼中心檔案路徑 (連通「蕉葉堂 商賣台帳」與「蕉葉堂 — 蕉葉文庫」)
 // 不寫死使用者名稱：優先沿用既有的 %USERPROFILE%\code\shoyodo-shared-data.json（開發機），
@@ -183,149 +97,20 @@ function writeSharedBridge(data) {
   }
 }
 
-// 啟動超輕量本地 HTTP 橋接 API (供 蕉葉文庫 網頁版即時跨域雙向通訊)
-function startBridgeServer() {
-  if (bridgeServer) return;
-  bridgeServer = http.createServer((req, res) => {
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS, DELETE');
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
-
-    if (req.method === 'OPTIONS') {
-      res.writeHead(204);
-      res.end();
-      return;
-    }
-
-    const url = new URL(req.url, 'http://127.0.0.1:48123');
-
-    if (url.pathname === '/api/auth/callback' && req.method === 'POST') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; });
-      req.on('end', () => {
-        try {
-          const data = JSON.parse(body);
-          saveAdminSession(data);
-          if (mainWindow && !mainWindow.isDestroyed()) {
-            mainWindow.webContents.send('admin-auth-granted', data);
-            if (mainWindow.isMinimized()) mainWindow.restore();
-            mainWindow.show();
-            mainWindow.focus();
-          }
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, message: '鑑札認可成功' }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e.message }));
-        }
-      });
-      return;
-    }
-
-    if (url.pathname === '/api/shared' || url.pathname === '/api/status') {
-      const data = readSharedBridge();
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-      res.end(JSON.stringify(data));
-      return;
-    }
-
-    if (url.pathname === '/api/prospects' && req.method === 'POST') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; });
-      req.on('end', () => {
-        try {
-          const item = JSON.parse(body);
-          const data = readSharedBridge();
-          const exists = data.prospects.some(p => p.id === item.id || p.externalUrl === item.externalUrl);
-          if (!exists) {
-            data.prospects.unshift({ ...item, addedAt: Date.now() });
-            writeSharedBridge(data);
-          }
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, count: data.prospects.length }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e.message }));
-        }
-      });
-      return;
-    }
-
-    if (url.pathname.startsWith('/api/prospects/') && req.method === 'DELETE') {
-      const prospectId = decodeURIComponent(url.pathname.replace('/api/prospects/', ''));
-      const data = readSharedBridge();
-      data.prospects = data.prospects.filter(p => p.id !== prospectId);
-      writeSharedBridge(data);
-      res.writeHead(200, { 'Content-Type': 'application/json' });
-      res.end(JSON.stringify({ success: true, count: data.prospects.length }));
-      return;
-    }
-
-    if (url.pathname === '/api/wishes' && req.method === 'POST') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; });
-      req.on('end', () => {
-        try {
-          const wishes = JSON.parse(body);
-          const data = readSharedBridge();
-          if (Array.isArray(wishes)) {
-            data.wishes = wishes;
-            writeSharedBridge(data);
-          }
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, wishesCount: data.wishes.length }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e.message }));
-        }
-      });
-      return;
-    }
-
-    if (url.pathname === '/api/books' && req.method === 'POST') {
-      let body = '';
-      req.on('data', chunk => { body += chunk; });
-      req.on('end', () => {
-        try {
-          const book = JSON.parse(body);
-          const data = readSharedBridge();
-          data.books.unshift({ ...book, receivedAt: Date.now() });
-          // 從市場候補移出
-          data.prospects = data.prospects.filter(p => p.id !== book.id && p.title !== book.title);
-          writeSharedBridge(data);
-          res.writeHead(200, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ success: true, booksCount: data.books.length }));
-        } catch (e) {
-          res.writeHead(400, { 'Content-Type': 'application/json' });
-          res.end(JSON.stringify({ error: e.message }));
-        }
-      });
-      return;
-    }
-
-    res.writeHead(404);
-    res.end();
-  });
-
-  bridgeServer.on('error', (err) => {
-    if (err && err.code === 'EADDRINUSE') {
-      // 另一個程式（例如舊版或其他工具）已佔用此埠：直接沿用該橋樑，不彈出錯誤
-      console.warn('橋接埠 48123 已被佔用，沿用既有共享伺服器。');
-    } else {
-      console.error('橋接伺服器錯誤:', err);
-    }
-    try { bridgeServer.close(); } catch (_) {}
-    bridgeServer = null;
-  });
-
-  bridgeServer.listen(48123, '127.0.0.1', () => {
-    console.log('蕉葉堂 跨域資料橋樑伺服器已於 http://127.0.0.1:48123 啟動');
-  });
+function httpsUrl(u) {
+  try {
+    const p = new URL(String(u));
+    return p.protocol === 'https:' ? p.href.replace(/["'<>]/g, encodeURIComponent) : undefined;
+  } catch (_) {
+    return undefined;
+  }
 }
 
 // 華麗和風自繪浮動桌面吐司 (含落款朱印、泥金宣紙與妙音磬鐘動畫)
-function showFancyToast(data = {}) {
+function showFancyToast(raw = {}) {
   try {
+    // 封面網址來自外部網站且會寫入通知視窗的 HTML：僅接受可解析的 https 網址，並採正規化後的值
+    const data = { ...raw, coverImage: httpsUrl(raw.coverImage) };
     const { screen } = require('electron');
     const primaryDisplay = screen.getPrimaryDisplay();
     const { workArea } = primaryDisplay;
@@ -481,7 +266,7 @@ function createWindow() {
     frame: false, // 隱藏 Windows 預設原生邊框與選單，改由前端完全自定義自繪
     icon: path.join(__dirname, 'app.ico'),
     title: '蕉葉堂 商賣台帳 — 古物・戦前資料定期収集機',
-    backgroundColor: '#f2ede2', // 宣紙底色，避免白屏閃爍
+    backgroundColor: '#f4efe6', // 宣紙底色，避免白屏閃爍
     show: false, // 先不顯示，等待 ready-to-show 徹底消除瞬間白屏
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
@@ -681,6 +466,42 @@ ipcMain.handle('show-windows-notification', (_e, payload) => {
   return true;
 });
 
+// 巡行、成交相場與庫存確認共用一個瀏覽器，依序排隊使用；每段結束即關閉，不長期佔用記憶體
+let browserQueue = Promise.resolve();
+function withBrowser(fn) {
+  const job = browserQueue.then(async () => {
+    const engine = new BrowserCrawlerEngine({ headless: true });
+    try {
+      return await fn(engine);
+    } finally {
+      await engine.close();
+    }
+  });
+  browserQueue = job.catch(() => {});
+  return job;
+}
+
+function sendToRenderer(channel, data) {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send(channel, data);
+}
+function logSender(level, message, site) {
+  sendToRenderer('crawler-log', { id: 'log-' + Math.random().toString(36).substring(2, 9), timestamp: Date.now(), level, site, message });
+}
+
+function startTrade() {
+  trade = new TradeService({
+    dir: app.getPath('userData'),
+    withBrowser,
+    send: sendToRenderer,
+    toast: showFancyToast,
+    log: logSender,
+    readWishes: () => readSharedBridge().wishes || [],
+    safeStorage,
+    googleSignIn: (config) => googleSignIn(config, (url) => shell.openExternal(url)),
+  });
+}
+ipcMain.handle('trade', (_e, method, args) => trade.call(String(method), args));
+
 // IPC 實時爬蟲走查處理
 let crawlInProgress = false;
 ipcMain.handle('crawler-start-scan', async (_event, config) => {
@@ -688,30 +509,10 @@ ipcMain.handle('crawler-start-scan', async (_event, config) => {
     return { success: false, busy: true, error: '上一輪巡行尚未結束，本次略過。', items: [] };
   }
   crawlInProgress = true;
-  if (!crawlerInstance) {
-    crawlerInstance = new BrowserCrawlerEngine({ headless: true });
-  }
-
-  const logSender = (level, message, site) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('crawler-log', {
-        id: 'log-' + Math.random().toString(36).substring(2, 9),
-        timestamp: Date.now(),
-        level,
-        site,
-        message
-      });
-    }
-  };
-
-  const itemSender = (item) => {
-    if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('crawler-new-item', item);
-    }
-  };
-
   try {
-    const items = await crawlerInstance.runFullCycle(config, logSender, itemSender);
+    // 新着順走查：古本屋整頁皆為已收載者時提早結束
+    const isKnown = (it) => Boolean(trade.db.get('SELECT 1 FROM items WHERE id=? AND price=?', it.id, it.price));
+    const items = await withBrowser((engine) => engine.runFullCycle(config, logSender, (item) => sendToRenderer('crawler-new-item', item), isKnown));
 
     // 與已見記錄比對，只有真正首次出現的品項才算「新收載」
     const seenArr = loadSeenIds();
@@ -723,25 +524,12 @@ ipcMain.handle('crawler-start-scan', async (_event, config) => {
       logSender('info', `本次新收載 ${freshItems.length} 件（其餘 ${items.length - freshItems.length} 件先前已收錄）`);
     }
 
-    // 當巡行發現新逸品時，若使用者開啟通知設定，純發射華麗和風自繪浮動吐司
-    if (freshItems.length > 0 && config && config.notifyOnNewFinds) {
-      const first = freshItems[0];
-      const siteNames = { kosho: '日本の古本屋', yahoo: 'Yahoo!拍賣', mercari: 'Mercari煤爐' };
-      showFancyToast({
-        kicker: 'SHOYODO TRADE DESK ・ 逸品新著收載',
-        title: first.title,
-        price: first.price,
-        siteName: siteNames[first.source] || '古物市場',
-        eraYear: first.eraString || '戦前資料 ≦1945',
-        coverImage: first.coverImage,
-        url: first.externalUrl,
-        sealText: '収載',
-        iconText: '古',
-        actionHint: '點擊開卷閱覽 ➔'
-      });
-    }
+    // 估價、選品與上架在背景接續進行，不阻塞巡行結果
+    trade.afterCrawl(items, config)
+      .then((s) => { if (s && config && config.notifyOnNewFinds) notifyPicks(s, freshItems.length); })
+      .catch((e) => logSender('warn', '商賣流程發生異常：' + e.message));
 
-    return { success: true, count: items.length, newCount: freshItems.length, items };
+    return { success: true, count: items.length, newCount: freshItems.length };
   } catch (err) {
     logSender('warn', '走查過程發生異常：' + err.message);
     return { success: false, error: err.message, items: [] };
@@ -749,6 +537,21 @@ ipcMain.handle('crawler-start-scan', async (_event, config) => {
     crawlInProgress = false;
   }
 });
+
+// 選品通知：只在有新草稿或新上架時發出
+function notifyPicks(stats, freshCount) {
+  if (!stats.queued) return;
+  showFancyToast({
+    kicker: 'SHOYODO TRADE DESK ・ 選品完了',
+    title: `本次選出 ${stats.queued} 件可販售`,
+    body: `新收載 ${freshCount} 件；待人工審核 ${stats.review} 件`,
+    siteName: '選品估價',
+    eraYear: `可上架 ${stats.list} 件`,
+    sealText: '選品',
+    iconText: '選',
+    actionHint: '點擊檢視 ➔'
+  });
+}
 
 // 共享資料橋樑 IPC 管理
 ipcMain.handle('bridge-get-data', () => {
@@ -780,31 +583,10 @@ ipcMain.handle('bridge-remove-prospect', (_e, prospectId) => {
   return data;
 });
 
-// IPC 鑑札認證管理
-ipcMain.handle('auth-get-session', () => {
-  return getAdminSession();
-});
-
-ipcMain.handle('auth-save-session', (_e, session) => {
-  saveAdminSession(session);
-  return true;
-});
-
-ipcMain.handle('auth-clear-session', () => {
-  clearAdminSession();
-  return true;
-});
-
-ipcMain.handle('auth-open-web-login', () => {
-  const loginUrl = 'https://kosho-gura.web.app/admin/desktop-auth?client=shoyodo-trade-desk&port=48123';
-  shell.openExternal(loginUrl);
-  return true;
-});
-
 app.whenReady().then(() => {
+  startTrade();
   createWindow();
   createTray();
-  startBridgeServer();
   // 每次開啟台帳都檢查更新；稍候數秒，避開開場動畫與冷啟動
   setTimeout(() => launchUpdater(), 6000);
 
@@ -819,6 +601,9 @@ app.whenReady().then(() => {
 
 app.on('before-quit', () => {
   isQuitting = true;
+});
+app.on('will-quit', () => {
+  try { trade?.close(); } catch (_) {}
 });
 
 // 當所有視窗被隱藏/關閉時，不退出應用程式，持續於系統匣背景常駐

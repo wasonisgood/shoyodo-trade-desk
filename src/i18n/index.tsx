@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useEffect, useCallback, useMemo } from 'react';
 import { DICT, Lang } from './dict';
+import { TRADE_DICT } from './trade';
 
 interface I18nContextType {
   lang: Lang;
@@ -36,7 +37,7 @@ export const I18nProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const t = useCallback(
     (key: string, vars?: Record<string, string | number>) => {
-      let str = DICT[lang][key] ?? DICT['ja'][key] ?? key;
+      let str = TRADE_DICT[lang][key] ?? DICT[lang][key] ?? DICT['ja'][key] ?? key;
       if (vars) {
         Object.entries(vars).forEach(([k, v]) => {
           str = str.replaceAll(`{${k}}`, String(v));

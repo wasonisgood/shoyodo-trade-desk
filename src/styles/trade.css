@@ -1,0 +1,50 @@
+/* 商賣頁面：沿用既有的表格・按鈕・字級，只補上本頁特有的排版 */
+.trade-head { margin-bottom: 24px; }
+.trade-head p { max-width: 46em; margin: 8px 0 0; color: var(--ink-soft); }
+.trade-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin-bottom: 16px; }
+.trade-bar .grow { flex: 1; }
+.trade-bar .input { width: 16em; }
+.trade-page .notice { margin-bottom: 18px; }
+.trade-page .ledger .num { text-align: right; font-variant-numeric: tabular-nums; }
+.trade-page .ledger th.num { font-size: 0.74rem; }
+.trade-page .ledger td { overflow-wrap: anywhere; }
+.trade-item { display: flex; gap: 12px; min-width: 15em; }
+.trade-item img, .trade-item .noimg { width: 44px; height: 58px; flex: none; object-fit: cover; border: 1px solid var(--hair); background: var(--paper-deep); }
+.trade-item .noimg { display: grid; place-items: center; color: var(--ink-faint); font-size: 0.9rem; }
+.trade-title { display: block; width: 100%; padding: 0; text-align: left; font-size: 0.92rem; line-height: 1.55; color: var(--ink); }
+button.trade-title:hover { color: var(--shu); }
+.trade-meta { font-family: var(--gothic); font-size: 0.74rem; color: var(--ink-soft); line-height: 1.6; }
+.trade-sub { display: block; font-family: var(--gothic); font-size: 0.74rem; color: var(--ink-soft); }
+.trade-mark { font-family: var(--gothic); font-size: 0.8rem; font-weight: 600; white-space: nowrap; }
+.trade-mark.good { color: var(--matcha); }
+.trade-mark.warn { color: #8a5a10; }
+.trade-mark.bad { color: var(--shu); }
+.trade-mark.idle { color: var(--ink-soft); }
+.trade-reasons { margin: 2px 0 0; padding: 0; list-style: none; font-family: var(--gothic); font-size: 0.74rem; color: var(--ink-soft); line-height: 1.55; min-width: 9em; }
+.trade-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.trade-actions .btn { white-space: nowrap; }
+.trade-detail td { background: var(--paper-card); padding: 18px 20px; }
+.trade-basis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; }
+.trade-basis h3 { font-size: 0.92rem; margin: 0 0 6px; font-weight: 600; }
+.trade-basis ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.8rem; }
+.trade-basis li { padding: 5px 0; border-top: 1px solid var(--hair); line-height: 1.5; }
+.trade-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 18px 24px; }
+.trade-form.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.trade-form .wide { grid-column: 1 / -1; }
+.trade-form textarea { min-height: 7em; resize: vertical; }
+.trade-check { display: flex; align-items: baseline; gap: 8px; font-size: 0.9rem; cursor: pointer; }
+.trade-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; border: 0; margin: 0; padding: 0; }
+.trade-modes label { display: grid; grid-template-columns: auto 1fr; gap: 2px 8px; padding: 12px 14px; border: 1px solid var(--hair-strong); cursor: pointer; font-size: 0.92rem; }
+.trade-modes label.on { border-color: var(--ink); background: var(--paper); }
+.trade-modes small { grid-column: 2; color: var(--ink-soft); font-size: 0.8rem; line-height: 1.6; }
+.trade-foot { display: flex; align-items: center; gap: 14px; margin-top: 20px; }
+.trade-page .dl { grid-template-columns: 13em 1fr; }
+.trade-weights { columns: 3; column-gap: 32px; margin: 10px 0 0; padding: 0; list-style: none; font-size: 0.84rem; }
+.trade-weights li { display: flex; justify-content: space-between; padding: 3px 0; border-bottom: 1px solid var(--hair); break-inside: avoid; }
+.trade-weights span:last-child { font-family: var(--gothic); font-variant-numeric: tabular-nums; }
+.trade-page :is(button, input, select, textarea, a):focus-visible { outline: 2px solid var(--ai); outline-offset: 2px; }
+.masthead .mast-nav { gap: 4px 20px; flex-wrap: wrap; }
+@media (max-width: 1100px) {
+  .trade-basis, .trade-modes, .trade-form.two { grid-template-columns: 1fr; }
+  .trade-weights { columns: 2; }
+}

@@ -43,7 +43,7 @@ export const BookModal: React.FC<Props> = ({
       return;
     }
     // 自動預填索書號
-    const yr = item.publishYear || 1935;
+    const yr = item.publishYear ?? 'ND';
     const cat = 'EDU';
     const rnd = Math.floor(Math.random() * 899 + 100);
     setCustomShelfMark(`${yr}-${cat}-${rnd}`);
