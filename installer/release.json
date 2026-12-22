@@ -1,7 +1,7 @@
 {
   "_comment": "版本號一律取自 package.json 的 version。每次發版前修改本檔的 minimumVersion / mandatory / notes，再執行 build_installer.ps1 與 publish_release.ps1。",
-  "githubRepo": "wasonisgood/shoyodo-archive-desk",
-  "installerFileName": "ShoyodoArchiveDesk-Setup.exe",
+  "githubRepo": "wasonisgood/shoyodo-trade-desk",
+  "installerFileName": "ShoyodoTradeDesk-Setup.exe",
   "minimumVersion": "1.0.0",
   "mandatory": false,
   "notes": {

@@ -12,11 +12,11 @@ using System.Windows.Shell;
 using Microsoft.Win32;
 using Shoyodo;
 
-// 蕉葉堂 巡回台帳 ・ 更新程式（ShoyodoUpdater.exe）
-//   由主程式於啟動時呼叫：ShoyodoUpdater.exe --app-version 1.0.0
-//   手動檢查：ShoyodoUpdater.exe --manual（開始功能表「檢查更新」、系統匣選單）
+// 蕉葉堂 商賣台帳 ・ 更新程式（ShoyodoTradeUpdater.exe）
+//   由主程式於啟動時呼叫：ShoyodoTradeUpdater.exe --app-version 1.0.0
+//   手動檢查：ShoyodoTradeUpdater.exe --manual（開始功能表「檢查更新」、系統匣選單）
 // 結束代碼：0 = 無動作／稍後提醒，10 = 已啟動新版安裝程式，20 = 強制更新被拒（主程式應結束）
-namespace ShoyodoUpdater {
+namespace ShoyodoTradeUpdater {
     public enum UpState { Checking, UpToDate, CheckError, Available, Downloading, DownloadError, Launching }
 
     public class UpdaterWindow : Window {
@@ -62,7 +62,7 @@ namespace ShoyodoUpdater {
             this.currentVersion = currentVersion;
             this.lang = lang == "ja" ? "ja" : "zh";
 
-            Title = "蕉葉堂 巡回台帳 ・ 更新案內";
+            Title = "蕉葉堂 商賣台帳 ・ 更新案內";
             Width = 720;
             Height = 540;
             MinWidth = 620;
@@ -302,10 +302,10 @@ namespace ShoyodoUpdater {
 
         // ───── 依狀態與語言重繪 ─────
         private void Render() {
-            Title = T("蕉葉堂 巡回台帳 — 更新案內", "蕉葉堂 巡回台帳 — 更新案内");
+            Title = T("蕉葉堂 商賣台帳 — 更新案內", "蕉葉堂 商賣台帳 — 更新案内");
             txtTitleBar.Text = Title.Replace(" — ", " ・ ");
             btnToggleLang.Content = lang == "ja" ? "切換為繁體中文" : "日本語に切替";
-            txtKicker.Text = "SHOYODO ARCHIVE DESK / UPDATE SUITE";
+            txtKicker.Text = "SHOYODO TRADE DESK / UPDATE SUITE";
 
             cardInfo.Visibility = state == UpState.Available ? Visibility.Visible : Visibility.Collapsed;
             cardProgress.Visibility = state == UpState.Downloading || state == UpState.Checking ? Visibility.Visible : Visibility.Collapsed;
@@ -314,7 +314,7 @@ namespace ShoyodoUpdater {
             btnPrimary.Visibility = Visibility.Visible;
             btnPrimary.IsEnabled = true;
             btnClose.IsEnabled = true;
-            txtFootNote.Text = "© SHOYODO ARCHIVE DESK / 蕉葉文庫 書誌編纂係";
+            txtFootNote.Text = "© SHOYODO TRADE DESK / 蕉葉文庫 書誌編纂係";
 
             string latest = manifest != null ? "v" + UpdateCommon.ParseVersion(manifest.Version).ToString(3) : "";
             string current = "v" + UpdateCommon.ParseVersion(currentVersion).ToString(3);
@@ -322,7 +322,7 @@ namespace ShoyodoUpdater {
             switch (state) {
                 case UpState.Checking:
                     txtPageTitle.Text = T("正在檢查更新", "更新を確認中");
-                    txtPageLead.Text = T("正在向蕉葉文庫查詢是否有新版本的巡回台帳…", "蕉葉文庫へ新しい版の有無を照会しています…");
+                    txtPageLead.Text = T("正在向蕉葉文庫查詢是否有新版本的商賣台帳…", "蕉葉文庫へ新しい版の有無を照会しています…");
                     txtProgressTitle.Text = T("連線至更新伺服器…", "更新サーバーへ接続中…");
                     prgBar.IsIndeterminate = true;
                     txtProgressStatus.Text = T("目前版本 ", "現行版 ") + current;
@@ -334,7 +334,7 @@ namespace ShoyodoUpdater {
 
                 case UpState.UpToDate:
                     txtPageTitle.Text = T("已是最新版本", "最新版をご利用中です");
-                    txtPageLead.Text = T("您目前使用的巡回台帳已是最新版本，無須更新。", "ご利用中の巡回台帳は最新の版です。更新の必要はございません。");
+                    txtPageLead.Text = T("您目前使用的商賣台帳已是最新版本，無須更新。", "ご利用中の商賣台帳は最新の版です。更新の必要はございません。");
                     txtSealMsg.Text = "新";
                     txtMsgTitle.Text = T("目前版本 ", "現行版 ") + current;
                     txtMsgDesc.Text = T("蕉葉文庫會在每次啟動台帳時自動為您檢查新版本。", "台帳の起動時に、新しい版を自動で確認いたします。");
@@ -353,11 +353,11 @@ namespace ShoyodoUpdater {
                     break;
 
                 case UpState.Available:
-                    txtKicker.Text = forced ? "SHOYODO ARCHIVE DESK / MANDATORY UPDATE" : "SHOYODO ARCHIVE DESK / UPDATE SUITE";
+                    txtKicker.Text = forced ? "SHOYODO TRADE DESK / MANDATORY UPDATE" : "SHOYODO TRADE DESK / UPDATE SUITE";
                     txtPageTitle.Text = forced ? T("必須更新至新版本", "新しい版への更新が必要です") : T("發現新版本", "新しい版がございます");
                     txtPageLead.Text = forced
-                        ? T("此版本的巡回台帳已停止支援，請更新後再繼續使用。", "この版の巡回台帳はサポートを終了しました。更新のうえご利用ください。")
-                        : T("巡回台帳有新版本可供更新，是否現在下載並安裝？台帳資料與設定皆會保留。", "巡回台帳に新しい版がございます。今すぐ配備いたしますか？台帳データと設定は保持されます。");
+                        ? T("此版本的商賣台帳已停止支援，請更新後再繼續使用。", "この版の商賣台帳はサポートを終了しました。更新のうえご利用ください。")
+                        : T("商賣台帳有新版本可供更新，是否現在下載並安裝？台帳資料與設定皆會保留。", "商賣台帳に新しい版がございます。今すぐ配備いたしますか？台帳データと設定は保持されます。");
                     lblCurrent.Text = T("目前版本", "現行版");
                     valCurrent.Text = current;
                     lblLatest.Text = T("最新版本", "最新版");
@@ -371,8 +371,8 @@ namespace ShoyodoUpdater {
                     string notes = manifest.Notes(lang);
                     txtNotes.Text = string.IsNullOrEmpty(notes) ? T("（本次更新未附說明）", "（更新内容の記載はございません）") : notes;
                     forcedBanner.Visibility = forced ? Visibility.Visible : Visibility.Collapsed;
-                    txtForced.Text = T("【強制更新】此為必要更新，不更新將無法繼續使用巡回台帳。選擇「結束台帳」會關閉程式，下次開啟時仍會再次提醒。",
-                                       "【必須更新】この更新は必須です。更新しない場合、巡回台帳は使用できません。「台帳を終了」を選ぶとプログラムを閉じ、次回起動時に再度ご案内します。");
+                    txtForced.Text = T("【強制更新】此為必要更新，不更新將無法繼續使用商賣台帳。選擇「結束台帳」會關閉程式，下次開啟時仍會再次提醒。",
+                                       "【必須更新】この更新は必須です。更新しない場合、商賣台帳は使用できません。「台帳を終了」を選ぶとプログラムを閉じ、次回起動時に再度ご案内します。");
                     chkSnooze.Visibility = forced ? Visibility.Collapsed : Visibility.Visible;
                     txtSnooze.Text = T("不要再提醒我（改為每月提醒一次）", "今後は通知しない（月に一度だけお知らせ）");
                     btnSecondary.Content = forced ? T("［ 結束台帳 ］", "［ 台帳を終了 ］") : T("［ 稍後再說 ］", "［ 後で ］");
@@ -575,7 +575,7 @@ namespace ShoyodoUpdater {
             UpdateCommon.Log("Updater start: app=" + appVersion + " manual=" + manual + " url=" + UpdateCommon.ManifestUrl);
 
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, @"Local\ShoyodoArchiveDeskUpdater", out createdNew)) {
+            using (Mutex mutex = new Mutex(true, @"Local\ShoyodoTradeDeskUpdater", out createdNew)) {
                 if (!createdNew) return UpdateCommon.ExitNoAction;
 
                 UpdateManifest m = null;
@@ -605,7 +605,7 @@ namespace ShoyodoUpdater {
 
         private static string ReadInstalledVersion() {
             try {
-                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk")) {
+                using (RegistryKey k = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk")) {
                     return k != null ? k.GetValue("DisplayVersion") as string : null;
                 }
             } catch { return null; }

@@ -4,8 +4,8 @@ export const DICT: Record<Lang, Record<string, string>> = {
   ja: {
     // 頂部與題字
     'site.topnote': '一九四五年以前の書物・手稿・版画資料の巡行収集台帳',
-    'site.brandEn': 'SHOYODO ARCHIVE DESK',
-    'site.name': '蕉葉堂 巡回台帳',
+    'site.brandEn': 'SHOYODO TRADE DESK',
+    'site.name': '蕉葉堂 商賣台帳',
     'site.sub': '古書・戦前文献 定期収集機',
     
     // 導航
@@ -207,8 +207,8 @@ export const DICT: Record<Lang, Record<string, string>> = {
   zh: {
     // 頂部與題字
     'site.topnote': '一九四五年以前之書籍・手稿・版畫文獻定期收集台帳',
-    'site.brandEn': 'SHOYODO ARCHIVE DESK',
-    'site.name': '蕉葉堂 巡回台帳',
+    'site.brandEn': 'SHOYODO TRADE DESK',
+    'site.name': '蕉葉堂 商賣台帳',
     'site.sub': '古書・戰前文獻 定期收集機',
 
     // 導航

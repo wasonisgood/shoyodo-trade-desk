@@ -54,7 +54,7 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
 
   const handleClose = () => {
     if (isElectron) (window as any).desktopControl.close();
-    else if (confirm('蕉葉堂 巡回台帳を終了しますか？')) window.close();
+    else if (confirm('蕉葉堂 商賣台帳を終了しますか？')) window.close();
   };
 
   return (
@@ -62,7 +62,7 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
       {/* 視窗左側：店印、題名與自繪選單條 */}
       <div className="titlebar-left">
         <div className="titlebar-seal" title="蕉葉堂">蕉</div>
-        <span className="titlebar-brand-name">蕉葉堂 巡回台帳</span>
+        <span className="titlebar-brand-name">蕉葉堂 商賣台帳</span>
 
         {/* 自定義古風下拉選單 */}
         <div className="custom-menu-strip">

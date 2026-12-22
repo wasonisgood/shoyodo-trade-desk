@@ -83,7 +83,7 @@ namespace ShoyodoInstaller {
         public InstallerWindow() {
             if (InstallerOptions.Lang == "ja" || InstallerOptions.Lang == "zh") currentLang = InstallerOptions.Lang;
             // 視窗基礎設定：無原生menu、無醜陋OS框、支援自適應與最大化
-            Title = "蕉葉堂 巡回台帳 ・ 安裝指南";
+            Title = "蕉葉堂 商賣台帳 ・ 安裝指南";
             Width = 820;
             Height = 570;
             MinWidth = 700;
@@ -120,8 +120,8 @@ namespace ShoyodoInstaller {
         private void OnStartup(object sender, RoutedEventArgs e) {
             // 由更新程式啟動：直接升級既有安裝（保留使用者原本的捷徑選擇）
             if (InstallerOptions.UpdateMode && existingInstallDir != null) {
-                string desk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 巡回台帳.lnk");
-                string start = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "蕉葉堂 巡回台帳.lnk");
+                string desk = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 商賣台帳.lnk");
+                string start = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "蕉葉堂 商賣台帳.lnk");
                 chkDesktop.IsChecked = File.Exists(desk);
                 chkStartMenu.IsChecked = File.Exists(start) || Directory.Exists(System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Programs), "蕉葉堂"));
                 StartInstallWorkflow();
@@ -161,7 +161,7 @@ namespace ShoyodoInstaller {
             if (!selfUpdating || selfUpdateManifest == null) return;
             bool ja = currentLang == "ja";
             string v = "v" + UpdateCommon.ParseVersion(selfUpdateManifest.Version).ToString(3);
-            txtKicker.Text = "SHOYODO ARCHIVE DESK / SELF UPDATE";
+            txtKicker.Text = "SHOYODO TRADE DESK / SELF UPDATE";
             txtPageTitle.Text = ja ? "新しい配備プログラムがございます" : "發現新版安裝程式";
             txtPageLead.Text = ja
                 ? "より新しい版（" + v + "）の配備プログラムを取得し、自動で差し替えて続行します。"
@@ -237,7 +237,7 @@ namespace ShoyodoInstaller {
             btnAction.Visibility = Visibility.Visible;
             btnCancel.Visibility = Visibility.Visible;
             UpdateLanguage();
-            txtKicker.Text = isRepairMode ? "SHOYODO ARCHIVE DESK / REPAIR SUITE" : "SHOYODO ARCHIVE DESK / INSTALLATION SUITE";
+            txtKicker.Text = isRepairMode ? "SHOYODO TRADE DESK / REPAIR SUITE" : "SHOYODO TRADE DESK / INSTALLATION SUITE";
             bool ja = currentLang == "ja";
             if (error != null) {
                 ShowWarn((ja ? "新しい配備プログラムの取得に失敗しました：" : "新版安裝程式下載失敗：") + error +
@@ -257,10 +257,10 @@ namespace ShoyodoInstaller {
         // 偵測本機是否已安裝：讀取解除安裝登錄機碼的 InstallLocation，並確認主程式仍存在
         private void DetectExistingInstall() {
             try {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk")) {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk")) {
                     if (key != null) {
                         string loc = key.GetValue("InstallLocation") as string;
-                        if (!string.IsNullOrEmpty(loc) && File.Exists(System.IO.Path.Combine(loc, "蕉葉堂巡回台帳.exe"))) {
+                        if (!string.IsNullOrEmpty(loc) && File.Exists(System.IO.Path.Combine(loc, "蕉葉堂商賣台帳.exe"))) {
                             existingInstallDir = loc;
                         }
                         installedVersion = key.GetValue("DisplayVersion") as string;
@@ -270,8 +270,8 @@ namespace ShoyodoInstaller {
 
             if (existingInstallDir == null) {
                 string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-                string defaultDir = System.IO.Path.Combine(localApp, "Programs", "ShoyodoArchiveDesk");
-                if (File.Exists(System.IO.Path.Combine(defaultDir, "蕉葉堂巡回台帳.exe"))) {
+                string defaultDir = System.IO.Path.Combine(localApp, "Programs", "ShoyodoTradeDesk");
+                if (File.Exists(System.IO.Path.Combine(defaultDir, "蕉葉堂商賣台帳.exe"))) {
                     existingInstallDir = defaultDir;
                 }
             }
@@ -292,68 +292,68 @@ namespace ShoyodoInstaller {
             if (isUpgrade) {
                 string from = "v" + UpdateCommon.ParseVersion(installedVersion ?? "0").ToString(3);
                 string to = "v" + UpdateCommon.ParseVersion(BuildInfo.Version).ToString(3);
-                txtKicker.Text = "SHOYODO ARCHIVE DESK / UPGRADE SUITE";
+                txtKicker.Text = "SHOYODO TRADE DESK / UPGRADE SUITE";
                 if (currentLang == "ja") {
                     txtPageTitle.Text = "新しい版へ更新";
-                    txtPageLead.Text = "このコンピュータの「蕉葉堂 巡回台帳」（" + from + "）を " + to + " へ更新します。\n台帳データと設定はすべて保持されます。";
+                    txtPageLead.Text = "このコンピュータの「蕉葉堂 商賣台帳」（" + from + "）を " + to + " へ更新します。\n台帳データと設定はすべて保持されます。";
                     txtLblPath.Text = "既存の配備先ディレクトリ：";
                     btnAction.Content = "［ " + to + " へ更新 ］";
                     txtProgressTitle.Text = "台帳を " + to + " へ更新中...";
                     txtCompleteTitle.Text = "更新が完了しました";
-                    txtCompleteDesc.Text = "「蕉葉堂 巡回台帳」を " + to + " へ更新しました。台帳データは保持されています。";
+                    txtCompleteDesc.Text = "「蕉葉堂 商賣台帳」を " + to + " へ更新しました。台帳データは保持されています。";
                 } else {
                     txtPageTitle.Text = "升級至新版本";
-                    txtPageLead.Text = "此電腦已安裝「蕉葉堂 巡回台帳」" + from + "，將升級至 " + to + "。\n台帳資料與設定皆會保留。";
+                    txtPageLead.Text = "此電腦已安裝「蕉葉堂 商賣台帳」" + from + "，將升級至 " + to + "。\n台帳資料與設定皆會保留。";
                     txtLblPath.Text = "既有安裝目錄：";
                     btnAction.Content = "［ 升級至 " + to + " ］";
                     txtProgressTitle.Text = "正在升級台帳至 " + to + "...";
                     txtCompleteTitle.Text = "升級完成";
-                    txtCompleteDesc.Text = "「蕉葉堂 巡回台帳」已升級至 " + to + "，台帳資料皆已保留。";
+                    txtCompleteDesc.Text = "「蕉葉堂 商賣台帳」已升級至 " + to + "，台帳資料皆已保留。";
                 }
                 return;
             }
-            txtKicker.Text = "SHOYODO ARCHIVE DESK / REPAIR SUITE";
+            txtKicker.Text = "SHOYODO TRADE DESK / REPAIR SUITE";
             if (currentLang == "ja") {
                 txtPageTitle.Text = "既に配備済みです";
-                txtPageLead.Text = "このコンピュータには「蕉葉堂 巡回台帳」が既に配備されています。重複配備はできません。\n必要であれば「修復」で中核ファイルとショートカットを再配備してください（台帳データは保持されます）。";
+                txtPageLead.Text = "このコンピュータには「蕉葉堂 商賣台帳」が既に配備されています。重複配備はできません。\n必要であれば「修復」で中核ファイルとショートカットを再配備してください（台帳データは保持されます）。";
                 txtLblPath.Text = "既存の配備先ディレクトリ：";
                 btnAction.Content = "［ 修復する ］";
                 txtProgressTitle.Text = "台帳を修復中...";
                 txtCompleteTitle.Text = "修復が完了しました";
-                txtCompleteDesc.Text = "「蕉葉堂 巡回台帳」の中核ファイルとショートカットを再配備しました。";
+                txtCompleteDesc.Text = "「蕉葉堂 商賣台帳」の中核ファイルとショートカットを再配備しました。";
             } else {
                 txtPageTitle.Text = "偵測到已安裝";
-                txtPageLead.Text = "此電腦已安裝「蕉葉堂 巡回台帳」，無法重複安裝。\n如程式異常，可選擇「修復」重新部署核心檔案與捷徑（台帳資料會保留）。";
+                txtPageLead.Text = "此電腦已安裝「蕉葉堂 商賣台帳」，無法重複安裝。\n如程式異常，可選擇「修復」重新部署核心檔案與捷徑（台帳資料會保留）。";
                 txtLblPath.Text = "既有安裝目錄：";
                 btnAction.Content = "［ 修復安裝 ］";
                 txtProgressTitle.Text = "正在修復台帳核心檔案...";
                 txtCompleteTitle.Text = "修復完成";
-                txtCompleteDesc.Text = "已重新部署「蕉葉堂 巡回台帳」核心檔案與捷徑，台帳資料皆已保留。";
+                txtCompleteDesc.Text = "已重新部署「蕉葉堂 商賣台帳」核心檔案與捷徑，台帳資料皆已保留。";
             }
         }
 
         // ───── 跨電腦部署防護 ─────
 
         // 安裝記錄檔（出錯時可請對方傳回此檔）
-        public static readonly string LogPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ShoyodoInstaller.log");
+        public static readonly string LogPath = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "ShoyodoTradeInstaller.log");
         public static void Log(string msg) {
             try { File.AppendAllText(LogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine); } catch { }
         }
 
         private void ShowWarn(string msg) {
             Log("WARN: " + msg);
-            MessageBox.Show(this, msg, (currentLang == "ja") ? "蕉葉堂 巡回台帳 — 配備案内" : "蕉葉堂 巡回台帳 — 安裝指南",
+            MessageBox.Show(this, msg, (currentLang == "ja") ? "蕉葉堂 商賣台帳 — 配備案内" : "蕉葉堂 商賣台帳 — 安裝指南",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
         }
 
-        // 若使用者選的是「已有其他檔案的資料夾」（例如 D:\ 或 文件），自動改為其下的 ShoyodoArchiveDesk 子資料夾，
+        // 若使用者選的是「已有其他檔案的資料夾」（例如 D:\ 或 文件），自動改為其下的 ShoyodoTradeDesk 子資料夾，
         // 避免程式檔與使用者檔案混在一起，日後解除安裝時也不會誤刪
         private static string EnsureDedicatedFolder(string dir) {
             if (!Directory.Exists(dir)) return dir;
-            if (File.Exists(System.IO.Path.Combine(dir, "蕉葉堂巡回台帳.exe"))) return dir;
+            if (File.Exists(System.IO.Path.Combine(dir, "蕉葉堂商賣台帳.exe"))) return dir;
             bool empty = Directory.GetFileSystemEntries(dir).Length == 0;
             if (empty && !string.Equals(System.IO.Path.GetPathRoot(dir).TrimEnd('\\'), dir, StringComparison.OrdinalIgnoreCase)) return dir;
-            return System.IO.Path.Combine(dir, "ShoyodoArchiveDesk");
+            return System.IO.Path.Combine(dir, "ShoyodoTradeDesk");
         }
 
         private static bool HasChromiumBrowser() {
@@ -386,8 +386,8 @@ namespace ShoyodoInstaller {
             } catch (Exception ex) {
                 Log("Write probe failed: " + ex);
                 return ja
-                    ? "このフォルダには書き込めません：\n" + dir + "\n\n既定のフォルダ（%LocalAppData%\\Programs\\ShoyodoArchiveDesk）を使用してください。"
-                    : "無法寫入此資料夾：\n" + dir + "\n\n請改用預設安裝目錄（%LocalAppData%\\Programs\\ShoyodoArchiveDesk），或以系統管理員身分執行安裝程式。";
+                    ? "このフォルダには書き込めません：\n" + dir + "\n\n既定のフォルダ（%LocalAppData%\\Programs\\ShoyodoTradeDesk）を使用してください。"
+                    : "無法寫入此資料夾：\n" + dir + "\n\n請改用預設安裝目錄（%LocalAppData%\\Programs\\ShoyodoTradeDesk），或以系統管理員身分執行安裝程式。";
             }
 
             // 2. 磁碟空間（解壓後約 320 MB，保留 100 MB 餘裕）
@@ -408,14 +408,14 @@ namespace ShoyodoInstaller {
 
         // 覆寫檔案前先關閉執行中的台帳，避免檔案鎖定導致部署失敗
         private void StopRunningApp() {
-            // 更新程式會在啟動安裝程式後自行結束；稍候片刻，仍未結束才強制關閉，以便覆寫 ShoyodoUpdater.exe
+            // 更新程式會在啟動安裝程式後自行結束；稍候片刻，仍未結束才強制關閉，以便覆寫 ShoyodoTradeUpdater.exe
             try {
-                foreach (Process p in Process.GetProcessesByName("ShoyodoUpdater")) {
+                foreach (Process p in Process.GetProcessesByName("ShoyodoTradeUpdater")) {
                     try { if (!p.WaitForExit(4000)) { p.Kill(); p.WaitForExit(3000); } } catch { }
                 }
             } catch { }
             try {
-                foreach (Process p in Process.GetProcessesByName("蕉葉堂巡回台帳")) {
+                foreach (Process p in Process.GetProcessesByName("蕉葉堂商賣台帳")) {
                     try {
                         p.Kill();
                         p.WaitForExit(5000);
@@ -538,7 +538,7 @@ namespace ShoyodoInstaller {
                 FontSize = 11,
                 Foreground = BrushInkFaint,
                 Margin = new Thickness(0, 0, 0, 4),
-                Text = "SHOYODO ARCHIVE DESK / INSTALLATION SUITE"
+                Text = "SHOYODO TRADE DESK / INSTALLATION SUITE"
             };
             txtPageTitle = new TextBlock {
                 FontFamily = FontMincho,
@@ -589,7 +589,7 @@ namespace ShoyodoInstaller {
             pathRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
             string localApp = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
-            string defaultPath = System.IO.Path.Combine(localApp, "Programs", "ShoyodoArchiveDesk");
+            string defaultPath = System.IO.Path.Combine(localApp, "Programs", "ShoyodoTradeDesk");
 
             txtInstallPath = new TextBox {
                 Text = defaultPath,
@@ -776,7 +776,7 @@ namespace ShoyodoInstaller {
                 FontSize = 11,
                 Foreground = BrushInkFaint,
                 VerticalAlignment = VerticalAlignment.Center,
-                Text = "© SHOYODO ARCHIVE DESK / 蕉葉文庫 書誌編纂係"
+                Text = "© SHOYODO TRADE DESK / 蕉葉文庫 書誌編纂係"
             };
             Grid.SetColumn(txtFootNote, 0);
             footGrid.Children.Add(txtFootNote);
@@ -941,21 +941,21 @@ namespace ShoyodoInstaller {
                 dialog.Description = (currentLang == "ja") ? "配備先ディレクトリを選択してください" : "請選擇安裝目錄";
                 dialog.ShowNewFolderButton = true;
                 if (dialog.ShowDialog() == System.Windows.Forms.DialogResult.OK) {
-                    txtInstallPath.Text = System.IO.Path.Combine(dialog.SelectedPath, "ShoyodoArchiveDesk");
+                    txtInstallPath.Text = System.IO.Path.Combine(dialog.SelectedPath, "ShoyodoTradeDesk");
                 }
             }
         }
 
         private void UpdateLanguage() {
             if (currentLang == "ja") {
-                Title = "蕉葉堂 巡回台帳 — 配備案内";
+                Title = "蕉葉堂 商賣台帳 — 配備案内";
                 btnToggleLang.Content = "切換為繁體中文";
-                txtTitleBar.Text = "蕉葉堂 巡回台帳 ・ 配備案内";
+                txtTitleBar.Text = "蕉葉堂 商賣台帳 ・ 配備案内";
                 txtPageTitle.Text = "台帳配備設定";
                 txtPageLead.Text = "本プログラムは、戦前古書・近代文献の定期巡回収集台帳をローカル環境へ直接配備します。";
                 txtLblPath.Text = "配備先ディレクトリ（規定：標準プログラム庫）：";
                 btnBrowse.Content = "［ 参照 ］";
-                txtLblDesktop.Text = "デスクトップに「蕉葉堂 巡回台帳」の即時起動アイコンを作成する";
+                txtLblDesktop.Text = "デスクトップに「蕉葉堂 商賣台帳」の即時起動アイコンを作成する";
                 txtLblStartMenu.Text = "スタートメニューに台帳プログラムを登録する";
                 txtSizeBadge.Text = "所要ディスク容量：約 410 MB ｜ 配備完了後は 0.5 秒で瞬時に起動します（解凍遅延なし）。";
                 btnCancel.Content = "［ 中止 ］";
@@ -963,16 +963,16 @@ namespace ShoyodoInstaller {
                 txtProgressTitle.Text = "台帳リソースを展開中...";
                 txtProgressStatus.Text = "初期化処理を実行中...";
                 txtCompleteTitle.Text = "台帳の配備が完了しました";
-                txtCompleteDesc.Text = "「蕉葉堂 巡回台帳」が正常にコンピュータへ配備されました。\nデスクトップアイコンより、いつでも 0.5 秒で瞬時に起動可能です。";
+                txtCompleteDesc.Text = "「蕉葉堂 商賣台帳」が正常にコンピュータへ配備されました。\nデスクトップアイコンより、いつでも 0.5 秒で瞬時に起動可能です。";
             } else {
-                Title = "蕉葉堂 巡回台帳 — 安裝指南";
+                Title = "蕉葉堂 商賣台帳 — 安裝指南";
                 btnToggleLang.Content = "日本語に切替";
-                txtTitleBar.Text = "蕉葉堂 巡回台帳 ・ 安裝指南";
+                txtTitleBar.Text = "蕉葉堂 商賣台帳 ・ 安裝指南";
                 txtPageTitle.Text = "台帳安裝設定";
                 txtPageLead.Text = "本程序將於本機直接部署戰前古書、近代文獻定期巡回收集台帳，免除每次啟動的解壓延遲。";
                 txtLblPath.Text = "安裝目標目錄（預設：本機程式庫）：";
                 btnBrowse.Content = "［ 瀏覽 ］";
-                txtLblDesktop.Text = "在桌面建立「蕉葉堂 巡回台帳」秒開啟動捷徑";
+                txtLblDesktop.Text = "在桌面建立「蕉葉堂 商賣台帳」秒開啟動捷徑";
                 txtLblStartMenu.Text = "在開始功能表建立程式項目";
                 txtSizeBadge.Text = "所需磁碟空間：約 410 MB ｜ 部署完成後點擊即 0.5 秒極速秒開，無冷啟動解壓等待。";
                 btnCancel.Content = "［ 中止 ］";
@@ -980,7 +980,7 @@ namespace ShoyodoInstaller {
                 txtProgressTitle.Text = "正在部署台帳核心檔案...";
                 txtProgressStatus.Text = "正在初始化安裝環境...";
                 txtCompleteTitle.Text = "台帳配置完備";
-                txtCompleteDesc.Text = "「蕉葉堂 巡回台帳」已順利安裝至您的電腦。\n桌面捷徑已建立，日常使用直接點擊即可 0.5 秒極速秒開運作。";
+                txtCompleteDesc.Text = "「蕉葉堂 商賣台帳」已順利安裝至您的電腦。\n桌面捷徑已建立，日常使用直接點擊即可 0.5 秒極速秒開運作。";
             }
             ApplyRepairModeTexts();
             ApplySelfUpdateTexts();
@@ -1022,7 +1022,7 @@ namespace ShoyodoInstaller {
             string installError = null;
             try {
                 await Task.Run(() => PerformInstallation(targetDir, createDesktop, createStartMenu));
-                if (!File.Exists(System.IO.Path.Combine(targetDir, "蕉葉堂巡回台帳.exe"))) {
+                if (!File.Exists(System.IO.Path.Combine(targetDir, "蕉葉堂商賣台帳.exe"))) {
                     installError = ja
                         ? "主プログラムの展開に失敗しました（防毒ソフトにより隔離された可能性があります）。"
                         : "主程式未能成功部署（可能被防毒軟體攔截或隔離）。";
@@ -1094,7 +1094,7 @@ namespace ShoyodoInstaller {
             if (appLaunched) return;
             appLaunched = true;
             try {
-                string exePath = System.IO.Path.Combine(targetDir, "蕉葉堂巡回台帳.exe");
+                string exePath = System.IO.Path.Combine(targetDir, "蕉葉堂商賣台帳.exe");
                 if (File.Exists(exePath)) {
                     Process.Start(new ProcessStartInfo {
                         FileName = exePath,
@@ -1203,30 +1203,30 @@ namespace ShoyodoInstaller {
             string iconPath = System.IO.Path.Combine(targetDir, "app.ico");
             ExtractResourceToFile("uninstall.exe", uninstallerPath);
             ExtractResourceToFile("app.ico", iconPath);
-            string updaterPath = System.IO.Path.Combine(targetDir, "ShoyodoUpdater.exe");
-            ExtractResourceToFile("ShoyodoUpdater.exe", updaterPath);
+            string updaterPath = System.IO.Path.Combine(targetDir, "ShoyodoTradeUpdater.exe");
+            ExtractResourceToFile("ShoyodoTradeUpdater.exe", updaterPath);
 
             // Step 4: 捷徑註冊
-            string exePath = System.IO.Path.Combine(targetDir, "蕉葉堂巡回台帳.exe");
+            string exePath = System.IO.Path.Combine(targetDir, "蕉葉堂商賣台帳.exe");
             if (createDesktop) {
-                string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 巡回台帳.lnk");
-                CreateShortcut(deskPath, exePath, targetDir, "蕉葉堂 巡回台帳 — 戦前資料定期収集機", iconPath);
+                string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 商賣台帳.lnk");
+                CreateShortcut(deskPath, exePath, targetDir, "蕉葉堂 商賣台帳 — 戦前資料定期収集機", iconPath);
             }
 
             if (createStartMenu) {
                 string progDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                string startPath = System.IO.Path.Combine(progDir, "蕉葉堂 巡回台帳.lnk");
-                CreateShortcut(startPath, exePath, targetDir, "蕉葉堂 巡回台帳 — 戦前資料定期収集機", iconPath);
+                string startPath = System.IO.Path.Combine(progDir, "蕉葉堂 商賣台帳.lnk");
+                CreateShortcut(startPath, exePath, targetDir, "蕉葉堂 商賣台帳 — 戦前資料定期収集機", iconPath);
 
                 // 建立開始功能表分類資料夾「蕉葉堂」
-                string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂");
+                string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂 商賣");
                 if (!Directory.Exists(groupDir)) {
                     Directory.CreateDirectory(groupDir);
                 }
-                CreateShortcut(System.IO.Path.Combine(groupDir, "蕉葉堂 巡回台帳.lnk"), exePath, targetDir, "蕉葉堂 巡回台帳 — 戦前資料定期収集機", iconPath);
-                CreateShortcut(System.IO.Path.Combine(groupDir, "解除安裝 蕉葉堂巡回台帳.lnk"), uninstallerPath, targetDir, "解除安裝 蕉葉堂 巡回台帳", iconPath);
+                CreateShortcut(System.IO.Path.Combine(groupDir, "蕉葉堂 商賣台帳.lnk"), exePath, targetDir, "蕉葉堂 商賣台帳 — 戦前資料定期収集機", iconPath);
+                CreateShortcut(System.IO.Path.Combine(groupDir, "解除安裝 蕉葉堂商賣台帳.lnk"), uninstallerPath, targetDir, "解除安裝 蕉葉堂 商賣台帳", iconPath);
                 if (File.Exists(updaterPath)) {
-                    CreateShortcut(System.IO.Path.Combine(groupDir, "檢查更新 蕉葉堂巡回台帳.lnk"), updaterPath, targetDir, "檢查 蕉葉堂 巡回台帳 是否有新版本", iconPath, "--manual");
+                    CreateShortcut(System.IO.Path.Combine(groupDir, "檢查更新 蕉葉堂商賣台帳.lnk"), updaterPath, targetDir, "檢查 蕉葉堂 商賣台帳 是否有新版本", iconPath, "--manual");
                 }
             }
 
@@ -1271,11 +1271,11 @@ namespace ShoyodoInstaller {
         private void RegisterInWindowsApps(string targetDir, string exePath, string uninstallerPath, string iconPath) {
             try {
                 // 1. 註冊至 Windows "設定 -> 應用程式 -> 已安裝的應用程式" 與控制台
-                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk")) {
+                using (RegistryKey key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk")) {
                     if (key != null) {
-                        key.SetValue("DisplayName", "蕉葉堂 巡回台帳");
+                        key.SetValue("DisplayName", "蕉葉堂 商賣台帳");
                         key.SetValue("DisplayVersion", BuildInfo.Version);
-                        key.SetValue("Publisher", "蕉葉堂 / 蕉葉文庫 (Shoyodo Archive Desk)");
+                        key.SetValue("Publisher", "蕉葉堂 / 蕉葉文庫 (Shoyodo Trade Desk)");
                         key.SetValue("DisplayIcon", iconPath + ",0");
                         key.SetValue("InstallLocation", targetDir);
                         key.SetValue("UninstallString", "\"" + uninstallerPath + "\"");
@@ -1288,7 +1288,7 @@ namespace ShoyodoInstaller {
                 }
 
                 // 2. 註冊至 Windows 搜尋與執行 (Win+S / Win+R App Paths)
-                using (RegistryKey appKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂巡回台帳.exe")) {
+                using (RegistryKey appKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂商賣台帳.exe")) {
                     if (appKey != null) {
                         appKey.SetValue("", exePath);
                         appKey.SetValue("Path", targetDir);
@@ -1298,8 +1298,8 @@ namespace ShoyodoInstaller {
                 // 3. 註冊 Windows 開機自啟動 (Run at Windows Startup in background)
                 using (RegistryKey runKey = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run")) {
                     // 升級／修復既有安裝時尊重使用者在設定中關閉的自啟動，不擅自重新開啟
-                    if (runKey != null && (!isRepairMode || runKey.GetValue("ShoyodoArchiveDesk") != null)) {
-                        runKey.SetValue("ShoyodoArchiveDesk", "\"" + exePath + "\" --hidden");
+                    if (runKey != null && (!isRepairMode || runKey.GetValue("ShoyodoTradeDesk") != null)) {
+                        runKey.SetValue("ShoyodoTradeDesk", "\"" + exePath + "\" --hidden");
                     }
                 }
             } catch { }
@@ -1344,7 +1344,7 @@ namespace ShoyodoInstaller {
         }
 
         // 必須與 electron/main.cjs 的 app.setAppUserModelId 一致
-        private const string AppUserModelId = "com.shoyodo.oldthingsearch";
+        private const string AppUserModelId = "com.shoyodo.tradedesk";
 
         private static void SetAppUserModelId(object link, string appId) {
             IntPtr str = IntPtr.Zero;
@@ -1374,7 +1374,7 @@ namespace ShoyodoInstaller {
                 link.SetIconLocation(!string.IsNullOrEmpty(iconPath) && File.Exists(iconPath) ? iconPath : targetExe, 0);
                 // 主程式捷徑寫入與 app.setAppUserModelId 相同的 AppUserModelID，
                 // 工作列才能把執行中的視窗對應回此捷徑並取得正確圖示（否則可能顯示空白圖示）
-                if (targetExe.EndsWith("蕉葉堂巡回台帳.exe", StringComparison.OrdinalIgnoreCase)) {
+                if (targetExe.EndsWith("蕉葉堂商賣台帳.exe", StringComparison.OrdinalIgnoreCase)) {
                     SetAppUserModelId(link, AppUserModelId);
                 }
                 ((System.Runtime.InteropServices.ComTypes.IPersistFile)link).Save(shortcutPath, false);
@@ -1486,9 +1486,9 @@ namespace ShoyodoInstaller {
 
             // 1. 同時只允許一個安裝程式執行（避免連點兩下造成兩份同時解壓互相覆寫）
             bool createdNew;
-            using (Mutex mutex = new Mutex(true, @"Local\ShoyodoArchiveDeskInstaller", out createdNew)) {
+            using (Mutex mutex = new Mutex(true, @"Local\ShoyodoTradeDeskInstaller", out createdNew)) {
                 if (!createdNew) {
-                    MessageBox.Show("安裝程式已經在執行中。\nインストーラーは既に起動しています。", "蕉葉堂 巡回台帳", MessageBoxButton.OK, MessageBoxImage.Information);
+                    MessageBox.Show("安裝程式已經在執行中。\nインストーラーは既に起動しています。", "蕉葉堂 商賣台帳", MessageBoxButton.OK, MessageBoxImage.Information);
                     return;
                 }
 
@@ -1496,7 +1496,7 @@ namespace ShoyodoInstaller {
                 string req = CheckSystemRequirements();
                 if (req != null) {
                     InstallerWindow.Log("Requirement failed: " + req);
-                    MessageBox.Show(req, "蕉葉堂 巡回台帳 — 無法安裝", MessageBoxButton.OK, MessageBoxImage.Error);
+                    MessageBox.Show(req, "蕉葉堂 商賣台帳 — 無法安裝", MessageBoxButton.OK, MessageBoxImage.Error);
                     return;
                 }
 
@@ -1505,7 +1505,7 @@ namespace ShoyodoInstaller {
                 app.DispatcherUnhandledException += (s, e) => {
                     InstallerWindow.Log("Unhandled: " + e.Exception);
                     MessageBox.Show("安裝程式發生未預期錯誤：\n" + e.Exception.Message + "\n\n詳細記錄：" + InstallerWindow.LogPath,
-                        "蕉葉堂 巡回台帳", MessageBoxButton.OK, MessageBoxImage.Error);
+                        "蕉葉堂 商賣台帳", MessageBoxButton.OK, MessageBoxImage.Error);
                     e.Handled = true;
                 };
                 AppDomain.CurrentDomain.UnhandledException += (s, e) => InstallerWindow.Log("Fatal: " + e.ExceptionObject);
@@ -1530,14 +1530,14 @@ namespace ShoyodoInstaller {
 
         private static string CheckSystemRequirements() {
             if (!Environment.Is64BitOperatingSystem) {
-                return "此電腦為 32 位元 Windows，無法執行「蕉葉堂 巡回台帳」（需要 64 位元 Windows 10 / 11）。\nこのPCは32ビット版 Windows のため配備できません。";
+                return "此電腦為 32 位元 Windows，無法執行「蕉葉堂 商賣台帳」（需要 64 位元 Windows 10 / 11）。\nこのPCは32ビット版 Windows のため配備できません。";
             }
             // 未加 manifest 時 Environment.OSVersion 會回報 6.2，改讀登錄檔取得真實版本
             try {
                 using (RegistryKey k = Registry.LocalMachine.OpenSubKey(@"SOFTWARE\Microsoft\Windows NT\CurrentVersion")) {
                     object major = k != null ? k.GetValue("CurrentMajorVersionNumber") : null;
                     if (major == null || Convert.ToInt32(major) < 10) {
-                        return "此電腦的 Windows 版本過舊，「蕉葉堂 巡回台帳」需要 Windows 10 或 11。\nWindows 10 以降が必要です。";
+                        return "此電腦的 Windows 版本過舊，「蕉葉堂 商賣台帳」需要 Windows 10 或 11。\nWindows 10 以降が必要です。";
                     }
                 }
             } catch { }

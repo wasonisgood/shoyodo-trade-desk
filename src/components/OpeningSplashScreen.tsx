@@ -55,8 +55,8 @@ export const OpeningSplashScreen: React.FC<Props> = ({ onAnimationComplete }) =>
 
         {/* 題字墨書 */}
         <div className={`opening-titles-block ${stage === 'revealing' || stage === 'done' ? 'visible' : ''}`}>
-          <p className="opening-kicker">SHOYODO ARCHIVE DESK / AUTOMATED RECORD</p>
-          <h1 className="opening-title">蕉葉堂 巡回台帳</h1>
+          <p className="opening-kicker">SHOYODO TRADE DESK / AUTOMATED RECORD</p>
+          <h1 className="opening-title">蕉葉堂 商賣台帳</h1>
           <p className="opening-subtitle">
             {lang === 'ja'
               ? '一九四五年以前 戦前古書・資料定期収集機'

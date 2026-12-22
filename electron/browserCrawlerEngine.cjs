@@ -25,7 +25,7 @@ function getBrowserExecutable() {
 }
 
 /**
- * 蕉葉堂 巡回台帳 — 實時真實古書爬蟲核心 (Playwright + Cheerio 混合引擎)
+ * 蕉葉堂 商賣台帳 — 實時真實古書爬蟲核心 (Playwright + Cheerio 混合引擎)
  * 專門針對：
  * 1. 日本の古本屋 (kosho.or.jp) - 年代 ≦ 1945, 價格 ≦ 1500
  * 2. Yahoo! 拍賣 (auctions.yahoo.co.jp) - 戰前品目, 價格 ≦ 1500

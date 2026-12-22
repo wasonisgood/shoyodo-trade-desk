@@ -2,6 +2,6 @@
 namespace Shoyodo {
     internal static class BuildInfo {
         public const string Version = "1.0.8";
-        public const string ManifestUrl = "https://github.com/wasonisgood/shoyodo-archive-desk/releases/latest/download/latest.json";
+        public const string ManifestUrl = "https://github.com/wasonisgood/shoyodo-trade-desk/releases/latest/download/latest.json";
     }
 }

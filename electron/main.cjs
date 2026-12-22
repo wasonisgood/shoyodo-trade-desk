@@ -8,7 +8,7 @@ const { BrowserCrawlerEngine } = require('./browserCrawlerEngine.cjs');
 
 // Windows 10/11 桌面 Toast 通知必備的 AppUserModelId
 // 必須與安裝程式寫入捷徑的 AppUserModelID 一致（installer/InstallerApp.cs）
-const APP_USER_MODEL_ID = 'com.shoyodo.oldthingsearch';
+const APP_USER_MODEL_ID = 'com.shoyodo.tradedesk';
 app.setAppUserModelId(APP_USER_MODEL_ID);
 
 // 註冊 Windows 自定義協定 shoyodo://
@@ -119,7 +119,7 @@ let isQuitting = false;
 let toastWindow = null;
 let bridgeServer = null;
 
-// 共享中繼中心檔案路徑 (連通「蕉葉堂 巡回台帳」與「蕉葉堂 — 蕉葉文庫」)
+// 共享中繼中心檔案路徑 (連通「蕉葉堂 商賣台帳」與「蕉葉堂 — 蕉葉文庫」)
 // 不寫死使用者名稱：優先沿用既有的 %USERPROFILE%\code\shoyodo-shared-data.json（開發機），
 // 其他電腦則改存 %APPDATA%\Shoyodo\shoyodo-shared-data.json；可用環境變數 SHOYODO_SHARED_DATA 覆寫。
 let SHARED_BRIDGE_PATH = null;
@@ -380,12 +380,12 @@ function showFancyToast(data = {}) {
 
 
 // ───── 線上更新 ─────
-// 檢查、提醒頻率（每次開啟／每月一次／強制更新）與下載安裝皆由安裝目錄內的 ShoyodoUpdater.exe 處理；
+// 檢查、提醒頻率（每次開啟／每月一次／強制更新）與下載安裝皆由安裝目錄內的 ShoyodoTradeUpdater.exe 處理；
 // 沒有新版本或使用者已選擇延後時，更新程式會靜默結束、不顯示任何視窗。
 // 結束代碼：10 = 已啟動新版安裝程式，20 = 強制更新被拒絕（台帳必須結束）
 let updaterProc = null;
 function updaterPath() {
-  return path.join(path.dirname(process.execPath), 'ShoyodoUpdater.exe');
+  return path.join(path.dirname(process.execPath), 'ShoyodoTradeUpdater.exe');
 }
 function launchUpdater({ manual = false } = {}) {
   if (process.platform !== 'win32' || updaterProc) return Boolean(updaterProc);
@@ -421,7 +421,7 @@ function createTray() {
 
   const contextMenu = Menu.buildFromTemplate([
     {
-      label: '蕉葉堂 巡回台帳 を開く (打開台帳)',
+      label: '蕉葉堂 商賣台帳 を開く (打開台帳)',
       click: () => {
         if (mainWindow) {
           mainWindow.show();
@@ -451,7 +451,7 @@ function createTray() {
     }
   ]);
 
-  tray.setToolTip('蕉葉堂 巡回台帳 — 定期巡行中（每 3 日一次）');
+  tray.setToolTip('蕉葉堂 商賣台帳 — 定期巡行中（每 3 日一次）');
   tray.setContextMenu(contextMenu);
 
   tray.on('click', () => {
@@ -480,7 +480,7 @@ function createWindow() {
     minHeight: 640,
     frame: false, // 隱藏 Windows 預設原生邊框與選單，改由前端完全自定義自繪
     icon: path.join(__dirname, 'app.ico'),
-    title: '蕉葉堂 巡回台帳 — 古物・戦前資料定期収集機',
+    title: '蕉葉堂 商賣台帳 — 古物・戦前資料定期収集機',
     backgroundColor: '#f2ede2', // 宣紙底色，避免白屏閃爍
     show: false, // 先不顯示，等待 ready-to-show 徹底消除瞬間白屏
     webPreferences: {
@@ -504,7 +504,7 @@ function createWindow() {
         appIconPath: fs.existsSync(installIco) ? installIco : process.execPath,
         appIconIndex: 0,
         relaunchCommand: `"${process.execPath}"`,
-        relaunchDisplayName: '蕉葉堂 巡回台帳',
+        relaunchDisplayName: '蕉葉堂 商賣台帳',
       });
     } catch (e) {
       console.error('設定工作列圖示失敗:', e);
@@ -537,7 +537,7 @@ function createWindow() {
       mainWindow.show();
     } else {
       showFancyToast({
-        kicker: 'SHOYODO ARCHIVE DESK ・ 背景常駐起動',
+        kicker: 'SHOYODO TRADE DESK ・ 背景常駐起動',
         title: '台帳已於開機時自啟動',
         body: '正於系統匣背景持續巡行（每 3 日一次）。',
         siteName: '開機自啟',
@@ -555,7 +555,7 @@ function createWindow() {
       event.preventDefault();
       mainWindow.hide();
       showFancyToast({
-        kicker: 'SHOYODO ARCHIVE DESK ・ 系統常駐巡行',
+        kicker: 'SHOYODO TRADE DESK ・ 系統常駐巡行',
         title: '台帳已收攏於系統匣背景',
         body: '背景每 3 天定時走查。徹底退出請右鍵點擊圖示。',
         siteName: '系統匣常駐',
@@ -604,10 +604,10 @@ ipcMain.handle('window-is-maximized', () => {
 });
 
 // IPC 開機自啟動管理
-// 與安裝程式一致，統一使用 HKCU Run 機碼下的「ShoyodoArchiveDesk」值；
+// 與安裝程式一致，統一使用 HKCU Run 機碼下的「ShoyodoTradeDesk」值；
 // 同時清掉 Electron 預設名稱寫入的舊值，避免設定「關閉」後仍被另一筆登錄值自動啟動。
 const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
-const RUN_VALUE = 'ShoyodoArchiveDesk';
+const RUN_VALUE = 'ShoyodoTradeDesk';
 function regExec(args) {
   return new Promise((resolve) => {
     execFile('reg.exe', args, { windowsHide: true }, (err, stdout) => resolve({ ok: !err, stdout: stdout || '' }));
@@ -667,7 +667,7 @@ ipcMain.on('toast-clicked', (_e, payload) => {
 ipcMain.handle('show-windows-notification', (_e, payload) => {
   const p = typeof payload === 'string' ? { title: payload } : (payload || {});
   showFancyToast({
-    kicker: p.kicker || 'SHOYODO ARCHIVE DESK ・ 逸品新著收載',
+    kicker: p.kicker || 'SHOYODO TRADE DESK ・ 逸品新著收載',
     title: p.title || '《昭和拾一年 改訂 尋常小學算術》',
     price: p.price !== undefined ? p.price : 550,
     body: p.body,
@@ -728,7 +728,7 @@ ipcMain.handle('crawler-start-scan', async (_event, config) => {
       const first = freshItems[0];
       const siteNames = { kosho: '日本の古本屋', yahoo: 'Yahoo!拍賣', mercari: 'Mercari煤爐' };
       showFancyToast({
-        kicker: 'SHOYODO ARCHIVE DESK ・ 逸品新著收載',
+        kicker: 'SHOYODO TRADE DESK ・ 逸品新著收載',
         title: first.title,
         price: first.price,
         siteName: siteNames[first.source] || '古物市場',
@@ -796,7 +796,7 @@ ipcMain.handle('auth-clear-session', () => {
 });
 
 ipcMain.handle('auth-open-web-login', () => {
-  const loginUrl = 'https://kosho-gura.web.app/admin/desktop-auth?client=shoyodo-archive-desk&port=48123';
+  const loginUrl = 'https://kosho-gura.web.app/admin/desktop-auth?client=shoyodo-trade-desk&port=48123';
   shell.openExternal(loginUrl);
   return true;
 });

@@ -87,7 +87,7 @@ namespace ShoyodoUninstaller {
         private static extern void SHChangeNotify(int wEventId, int uFlags, IntPtr dwItem1, IntPtr dwItem2);
 
         public UninstallerWindow() {
-            Title = "蕉葉堂 巡回台帳 ・ 解除配備指南";
+            Title = "蕉葉堂 商賣台帳 ・ 解除配備指南";
             Width = 820;
             Height = 590;
             MinWidth = 700;
@@ -227,7 +227,7 @@ namespace ShoyodoUninstaller {
                 FontSize = 11,
                 Foreground = BrushInkFaint,
                 Margin = new Thickness(0, 0, 0, 4),
-                Text = "SHOYODO ARCHIVE DESK / UNINSTALLATION & FAREWELL"
+                Text = "SHOYODO TRADE DESK / UNINSTALLATION & FAREWELL"
             };
             txtPageTitle = new TextBlock {
                 FontFamily = FontMincho,
@@ -484,7 +484,7 @@ namespace ShoyodoUninstaller {
                 FontSize = 11,
                 Foreground = BrushInkFaint,
                 VerticalAlignment = VerticalAlignment.Center,
-                Text = "© SHOYODO ARCHIVE DESK / 蕉葉文庫 書誌編纂係"
+                Text = "© SHOYODO TRADE DESK / 蕉葉文庫 書誌編纂係"
             };
             Grid.SetColumn(txtFootNote, 0);
             footGrid.Children.Add(txtFootNote);
@@ -655,9 +655,9 @@ namespace ShoyodoUninstaller {
 
         private void DoResetCache() {
             // 實際清除 Electron 的暫存資料夾；「Local Storage / IndexedDB」內的台帳資料與已見記錄全部保留
-            string userData = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "old-thing-search-desktop");
+            string userData = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "shoyodo-trade-desk");
             string[] cacheDirs = { "Cache", "Code Cache", "GPUCache", "DawnGraphiteCache", "DawnWebGPUCache", "GrShaderCache", "GPUPersistentCache", "ShaderCache", "Service Worker\\CacheStorage" };
-            foreach (Process p in Process.GetProcessesByName("蕉葉堂巡回台帳")) {
+            foreach (Process p in Process.GetProcessesByName("蕉葉堂商賣台帳")) {
                 try { p.Kill(); p.WaitForExit(3000); } catch { }
             }
             foreach (string d in cacheDirs) {
@@ -668,7 +668,7 @@ namespace ShoyodoUninstaller {
             }
             string msg = (currentLang == "ja") 
                 ? "台帳の検索インデックスおよび一時キャッシュのみを初期化しました。\nプログラム自体は保持されますので、引き続き快適にご利用いただけます。" 
-                : "已為您重設巡回台帳的快取與搜尋暫存。\n主程式已完整保留，您可隨時繼續秒開使用！";
+                : "已為您重設商賣台帳的快取與搜尋暫存。\n主程式已完整保留，您可隨時繼續秒開使用！";
             string caption = (currentLang == "ja") ? "キャッシュ初期化完了" : "快取清理完畢";
             MessageBox.Show(msg, caption, MessageBoxButton.OK, MessageBoxImage.Information);
             Close();
@@ -676,9 +676,9 @@ namespace ShoyodoUninstaller {
 
         private void UpdateLanguage() {
             if (currentLang == "ja") {
-                Title = "蕉葉堂 巡回台帳 — 解除配備案内";
+                Title = "蕉葉堂 商賣台帳 — 解除配備案内";
                 btnToggleLang.Content = "切換為繁體中文";
-                txtTitleBar.Text = "蕉葉堂 巡回台帳 ・ 解除配備案内";
+                txtTitleBar.Text = "蕉葉堂 商賣台帳 ・ 解除配備案内";
                 txtPageTitle.Text = "しばし留まりて、ご縁のゆくえ";
                 txtPageLead.Text = "古書との巡り合いは一期一会にございます。もし不備やご不便がございましたらご意見をお寄せください。文庫はいつでもお待ちしております。";
                 txtRetainTitle.Text = "【文庫からのご提案】台帳をそのまま保持しませんか？";
@@ -695,12 +695,12 @@ namespace ShoyodoUninstaller {
                 btnConfirmUninstall.Content = "［ 惜別・配備を解除する ］";
                 txtProgressTitle.Text = "台帳の配備を解除中...";
                 txtFarewellTitle.Text = "配備の解除が完了しました";
-                txtFarewellDesc.Text = "「蕉葉堂 巡回台帳」は正常にコンピュータより取り除かれました。\nこれまで古書探索をご一緒できましたご縁に、心より御礼申し上げます。";
+                txtFarewellDesc.Text = "「蕉葉堂 商賣台帳」は正常にコンピュータより取り除かれました。\nこれまで古書探索をご一緒できましたご縁に、心より御礼申し上げます。";
                 btnFarewellClose.Content = "［ 閉じて別れを告げる ］";
             } else {
-                Title = "蕉葉堂 巡回台帳 — 解除安裝指南";
+                Title = "蕉葉堂 商賣台帳 — 解除安裝指南";
                 btnToggleLang.Content = "日本語に切替";
-                txtTitleBar.Text = "蕉葉堂 巡回台帳 ・ 告別與解除安裝";
+                txtTitleBar.Text = "蕉葉堂 商賣台帳 ・ 告別與解除安裝";
                 txtPageTitle.Text = "古書因緣 ・ 願君留步";
                 txtPageLead.Text = "古書文獻的相逢是一期一會。若台帳尚有不如意之處，請惠賜您的寶貴意見；蕉葉文庫隨時歡迎您的歸來。";
                 txtRetainTitle.Text = "【文庫挽留建議】是否願意繼續保留台帳？";
@@ -717,7 +717,7 @@ namespace ShoyodoUninstaller {
                 btnConfirmUninstall.Content = "［ 忍痛徹底解除安裝 ］";
                 txtProgressTitle.Text = "正在抹除台帳登記與印記檔案...";
                 txtFarewellTitle.Text = "台帳配置已順利解除";
-                txtFarewellDesc.Text = "「蕉葉堂 巡回台帳」已完全自您的電腦中解除安裝。\n感謝這段時光您與蕉葉堂的相遇。願好書常伴，期待未來於書海中與您再度重逢。";
+                txtFarewellDesc.Text = "「蕉葉堂 商賣台帳」已完全自您的電腦中解除安裝。\n感謝這段時光您與蕉葉堂的相遇。願好書常伴，期待未來於書海中與您再度重逢。";
                 btnFarewellClose.Content = "［ 關閉並告別 ］";
             }
         }
@@ -752,7 +752,7 @@ namespace ShoyodoUninstaller {
             Thread.Sleep(300);
 
             // 1. 關閉執行中行程
-            foreach (Process p in Process.GetProcessesByName("蕉葉堂巡回台帳")) {
+            foreach (Process p in Process.GetProcessesByName("蕉葉堂商賣台帳")) {
                 try {
                     p.Kill();
                     p.WaitForExit(1500);
@@ -763,15 +763,15 @@ namespace ShoyodoUninstaller {
             UpdateProgress(40, (currentLang == "ja") ? "システム台帳の登録情報を抹消中..." : "正在從 Windows 應用程式清單撤銷登記...");
             Thread.Sleep(300);
             try {
-                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk", false);
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk", false);
             } catch { }
             try {
-                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂巡回台帳.exe", false);
+                Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂商賣台帳.exe", false);
             } catch { }
             try {
                 using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) {
                     if (runKey != null) {
-                        runKey.DeleteValue("ShoyodoArchiveDesk", false);
+                        runKey.DeleteValue("ShoyodoTradeDesk", false);
                     }
                 }
             } catch { }
@@ -780,16 +780,16 @@ namespace ShoyodoUninstaller {
             UpdateProgress(65, (currentLang == "ja") ? "デスクトップ及びメニューの印記を削除中..." : "正在移除桌面與開始功能表書誌印記...");
             Thread.Sleep(300);
             try {
-                string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 巡回台帳.lnk");
+                string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 商賣台帳.lnk");
                 if (File.Exists(deskPath)) File.Delete(deskPath);
             } catch { }
 
             try {
                 string progDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                string lnk = System.IO.Path.Combine(progDir, "蕉葉堂 巡回台帳.lnk");
+                string lnk = System.IO.Path.Combine(progDir, "蕉葉堂 商賣台帳.lnk");
                 if (File.Exists(lnk)) File.Delete(lnk);
 
-                string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂");
+                string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂 商賣");
                 if (Directory.Exists(groupDir)) Directory.Delete(groupDir, true);
             } catch { }
 
@@ -866,25 +866,25 @@ namespace ShoyodoUninstaller {
 
         private static void DoSilentUninstall() {
             try {
-                foreach (Process p in Process.GetProcessesByName("蕉葉堂巡回台帳")) {
+                foreach (Process p in Process.GetProcessesByName("蕉葉堂商賣台帳")) {
                     try { p.Kill(); p.WaitForExit(1500); } catch { }
                 }
-                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk", false); } catch { }
-                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂巡回台帳.exe", false); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk", false); } catch { }
+                try { Registry.CurrentUser.DeleteSubKeyTree(@"Software\Microsoft\Windows\CurrentVersion\App Paths\蕉葉堂商賣台帳.exe", false); } catch { }
                 try {
                     using (RegistryKey runKey = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", true)) {
-                        if (runKey != null) runKey.DeleteValue("ShoyodoArchiveDesk", false);
+                        if (runKey != null) runKey.DeleteValue("ShoyodoTradeDesk", false);
                     }
                 } catch { }
                 try {
-                    string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 巡回台帳.lnk");
+                    string deskPath = System.IO.Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), "蕉葉堂 商賣台帳.lnk");
                     if (File.Exists(deskPath)) File.Delete(deskPath);
                 } catch { }
                 try {
                     string progDir = Environment.GetFolderPath(Environment.SpecialFolder.Programs);
-                    string lnk = System.IO.Path.Combine(progDir, "蕉葉堂 巡回台帳.lnk");
+                    string lnk = System.IO.Path.Combine(progDir, "蕉葉堂 商賣台帳.lnk");
                     if (File.Exists(lnk)) File.Delete(lnk);
-                    string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂");
+                    string groupDir = System.IO.Path.Combine(progDir, "蕉葉堂 商賣");
                     if (Directory.Exists(groupDir)) Directory.Delete(groupDir, true);
                 } catch { }
 
@@ -903,15 +903,15 @@ namespace ShoyodoUninstaller {
     }
     // 安全鎖定「真正的安裝目錄」：
     // 1) 登錄檔 InstallLocation；2) uninstall.exe 所在目錄。
-    // 兩者都必須確實含有主程式 蕉葉堂巡回台帳.exe，且不可是磁碟根目錄、使用者資料夾、桌面、文件、下載、Windows、Program Files 等系統位置。
+    // 兩者都必須確實含有主程式 蕉葉堂商賣台帳.exe，且不可是磁碟根目錄、使用者資料夾、桌面、文件、下載、Windows、Program Files 等系統位置。
     public static class InstallLocator {
-        public const string AppExe = "蕉葉堂巡回台帳.exe";
+        public const string AppExe = "蕉葉堂商賣台帳.exe";
         public static string TargetDir { get; private set; }
 
         public static void Init() {
             string fromReg = null;
             try {
-                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoArchiveDesk")) {
+                using (RegistryKey key = Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Uninstall\ShoyodoTradeDesk")) {
                     if (key != null) fromReg = key.GetValue("InstallLocation") as string;
                 }
             } catch { }

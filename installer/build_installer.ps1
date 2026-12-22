@@ -33,7 +33,7 @@ Write-Host "Version $version / manifest $manifestUrl"
 
 if ($RebuildPayload) {
     $unpacked = "$rootDir\release\win-unpacked"
-    if (-not (Test-Path "$unpacked\蕉葉堂巡回台帳.exe")) { throw "找不到 $unpacked，請先執行 npm run dist" }
+    if (-not (Test-Path "$unpacked\蕉葉堂商賣台帳.exe")) { throw "找不到 $unpacked，請先執行 npm run dist" }
     Write-Host "Packing app-payload.zip from win-unpacked..."
     Remove-Item "$scriptDir\app-payload.zip" -Force -ErrorAction SilentlyContinue
     Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -67,20 +67,20 @@ function Compile($out, $sources, $extra) {
 Write-Host "Compiling uninstaller..."
 Compile "$scriptDir\uninstall.exe" @("$scriptDir\UninstallerApp.cs") @()
 
-# 2. 更新程式 (ShoyodoUpdater.exe)
+# 2. 更新程式 (ShoyodoTradeUpdater.exe)
 Write-Host "Compiling updater..."
-Compile "$scriptDir\ShoyodoUpdater.exe" (@("$scriptDir\UpdaterApp.cs") + $common) @()
+Compile "$scriptDir\ShoyodoTradeUpdater.exe" (@("$scriptDir\UpdaterApp.cs") + $common) @()
 
 # 3. 安裝程式（內嵌主程式封包、解除安裝程式、更新程式）
 Write-Host "Compiling installer with embedded resources..."
 $resList = @(
     "/resource:`"$scriptDir\app-payload.zip`",app-payload.zip",
     "/resource:`"$scriptDir\uninstall.exe`",uninstall.exe",
-    "/resource:`"$scriptDir\ShoyodoUpdater.exe`",ShoyodoUpdater.exe"
+    "/resource:`"$scriptDir\ShoyodoTradeUpdater.exe`",ShoyodoTradeUpdater.exe"
 )
-$installerOut = "$rootDir\蕉葉堂巡回台帳_安裝程式.exe"
+$installerOut = "$rootDir\蕉葉堂商賣台帳_安裝程式.exe"
 Compile $installerOut (@("$scriptDir\InstallerApp.cs") + $common) $resList
-Copy-Item $installerOut "$scriptDir\蕉葉堂巡回台帳_安裝程式.exe" -Force
+Copy-Item $installerOut "$scriptDir\蕉葉堂商賣台帳_安裝程式.exe" -Force
 
 # 4. 發佈資料夾：上傳 installer\publish 內的兩個檔案到更新伺服器（GitHub Release）即完成發版
 $publishDir = "$scriptDir\publish"

@@ -76,7 +76,7 @@ export const ColophonFooter: React.FC<Props> = ({
         </div>
       </div>
       <div className="shell" style={{ borderTop: '1px solid var(--hair)', padding: '14px 0', fontSize: '0.72rem', color: 'var(--ink-faint)', display: 'flex', justifyContent: 'space-between' }}>
-        <span>© SHOYODO ARCHIVE DESK / 蕉葉堂 巡回台帳</span>
+        <span>© SHOYODO TRADE DESK / 蕉葉堂 商賣台帳</span>
         <span>Windows Native App Shell (Electron + Vite)</span>
       </div>
     </footer>

@@ -41,7 +41,7 @@ export const AdminAuthGate: React.FC<Props> = ({ onAuthenticated }) => {
       await authControl.openWebLogin();
     } else {
       // 瀏覽器預覽 fallback
-      const url = `https://kosho-gura.web.app/admin/desktop-auth?client=shoyodo-archive-desk&port=48123`;
+      const url = `https://kosho-gura.web.app/admin/desktop-auth?client=shoyodo-trade-desk&port=48123`;
       window.open(url, '_blank');
     }
   };
@@ -144,7 +144,7 @@ export const AdminAuthGate: React.FC<Props> = ({ onAuthenticated }) => {
             margin: '0 0 6px',
           }}
         >
-          SHOYODO ARCHIVE DESK / KANSAKU VERIFICATION
+          SHOYODO TRADE DESK / KANSAKU VERIFICATION
         </p>
         <h2
           style={{
@@ -154,7 +154,7 @@ export const AdminAuthGate: React.FC<Props> = ({ onAuthenticated }) => {
             color: 'var(--ink, #23201b)',
           }}
         >
-          {lang === 'zh' ? '蕉葉堂 巡回台帳 — 鑑札認證' : '蕉葉堂 巡回台帳 — 鑑札認証'}
+          {lang === 'zh' ? '蕉葉堂 商賣台帳 — 鑑札認證' : '蕉葉堂 商賣台帳 — 鑑札認証'}
         </h2>
 
         {successSession ? (

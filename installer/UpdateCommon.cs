@@ -59,7 +59,7 @@ namespace Shoyodo {
 
         public static string StateDir {
             get {
-                string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "Shoyodo");
+                string d = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "ShoyodoTradeDesk");
                 try { Directory.CreateDirectory(d); } catch { }
                 return d;
             }
@@ -67,13 +67,13 @@ namespace Shoyodo {
 
         public static string DownloadDir {
             get {
-                string d = Path.Combine(Path.GetTempPath(), "ShoyodoUpdate");
+                string d = Path.Combine(Path.GetTempPath(), "ShoyodoTradeUpdate");
                 try { Directory.CreateDirectory(d); } catch { }
                 return d;
             }
         }
 
-        public static readonly string LogPath = Path.Combine(Path.GetTempPath(), "ShoyodoUpdate.log");
+        public static readonly string LogPath = Path.Combine(Path.GetTempPath(), "ShoyodoTradeUpdate.log");
         public static void Log(string msg) {
             try { File.AppendAllText(LogPath, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + msg + Environment.NewLine); } catch { }
         }
@@ -109,7 +109,7 @@ namespace Shoyodo {
             HttpWebRequest http = req as HttpWebRequest;
             if (http != null) {
                 http.ReadWriteTimeout = timeoutMs;
-                http.UserAgent = "ShoyodoArchiveDesk-Updater/" + CurrentBuildVersion;
+                http.UserAgent = "ShoyodoTradeDesk-Updater/" + CurrentBuildVersion;
                 http.AllowAutoRedirect = true;
                 http.CachePolicy = new System.Net.Cache.RequestCachePolicy(System.Net.Cache.RequestCacheLevel.NoCacheNoStore);
             }
@@ -163,7 +163,7 @@ namespace Shoyodo {
             HttpWebRequest http = req as HttpWebRequest;
             if (http != null) {
                 http.ReadWriteTimeout = 60000;
-                http.UserAgent = "ShoyodoArchiveDesk-Updater/" + CurrentBuildVersion;
+                http.UserAgent = "ShoyodoTradeDesk-Updater/" + CurrentBuildVersion;
                 http.AllowAutoRedirect = true;
             }
             using (WebResponse resp = req.GetResponse()) {
@@ -214,7 +214,7 @@ namespace Shoyodo {
         }
 
         public static string InstallerDownloadPath(UpdateManifest m) {
-            return Path.Combine(DownloadDir, "ShoyodoArchiveDesk-Setup-" + ParseVersion(m.Version).ToString(3) + ".exe");
+            return Path.Combine(DownloadDir, "ShoyodoTradeDesk-Setup-" + ParseVersion(m.Version).ToString(3) + ".exe");
         }
 
         // 清除一天前遺留的下載檔（不會刪到正在執行的自己）

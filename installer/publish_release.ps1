@@ -18,7 +18,7 @@ $notesFile = Join-Path $env:TEMP "shoyodo-release-notes.md"
 $body = "## 更新內容`n`n$($release.notes.zh)`n`n## 更新内容（日本語）`n`n$($release.notes.ja)`n`n---`n強制更新：$($manifest.mandatory)　最低支援版本：v$($manifest.minimumVersion)`nSHA-256：``$($manifest.sha256)``"
 [IO.File]::WriteAllText($notesFile, $body, (New-Object Text.UTF8Encoding($false)))
 
-$ghArgs = @('release', 'create', $tag, $exe, "$scriptDir\publish\latest.json", '-R', $release.githubRepo, '--title', "蕉葉堂 巡回台帳 $tag", '--notes-file', $notesFile, '--latest')
+$ghArgs = @('release', 'create', $tag, $exe, "$scriptDir\publish\latest.json", '-R', $release.githubRepo, '--title', "蕉葉堂 商賣台帳 $tag", '--notes-file', $notesFile, '--latest')
 if ($Draft) { $ghArgs += '--draft' }
 & gh @ghArgs
 if ($LASTEXITCODE -ne 0) { throw "gh release create 失敗" }
