@@ -1,0 +1,13 @@
+{
+    "version":  "1.0.0",
+    "minimumVersion":  "1.0.0",
+    "mandatory":  false,
+    "releaseDate":  "2026-12-23",
+    "installerUrl":  "https://github.com/wasonisgood/shoyodo-trade-desk/releases/download/v1.0.0/ShoyodoTradeDesk-Setup.exe",
+    "size":  167145984,
+    "sha256":  "422fb4d18bb2608e0dd6cfc64e1fcc32f3605bdd81d65341ab859c10a5ce19f9",
+    "notes":  {
+                  "zh":  "・首個版本：由巡回台帳分出，專責估價、選品、上架與接單後採購。\n・估價結合相場比對、統計迴歸與 AI 鑑定，並顯示區間與信心。\n・來源售出時自動下架；訂單付款後提醒採購。",
+                  "ja":  "・初版：巡回台帳から独立し、評価・選品・出品・受注後の仕入れを担います。\n・相場比較・統計回帰・AI 鑑定を組み合わせ、価格幅と確度を表示します。\n・仕入元が売り切れると自動で出品を停止し、入金後に仕入れをお知らせします。"
+              }
+}

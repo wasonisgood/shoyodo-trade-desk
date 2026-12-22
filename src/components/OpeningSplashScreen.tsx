@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { useI18n } from '../i18n';
 
 interface Props {
@@ -11,13 +11,17 @@ export const OpeningSplashScreen: React.FC<Props> = ({ onAnimationComplete }) =>
   const [fadingOut, setFadingOut] = useState(false);
   const [removed, setRemoved] = useState(false);
 
+  // 上層每秒重繪並傳入新的函式；以 ref 保存，計時只啟動一次，否則會不斷重設而永遠收不起來
+  const onComplete = useRef(onAnimationComplete);
+  onComplete.current = onAnimationComplete;
+
   useEffect(() => {
     // 階段計時控制
     const t1 = setTimeout(() => setStage('stamping'), 300);
     const t2 = setTimeout(() => setStage('revealing'), 800);
     const t3 = setTimeout(() => {
       setFadingOut(true);
-      if (onAnimationComplete) onAnimationComplete();
+      onComplete.current?.();
     }, 1800);
     const t4 = setTimeout(() => setRemoved(true), 2400);
 
@@ -27,12 +31,12 @@ export const OpeningSplashScreen: React.FC<Props> = ({ onAnimationComplete }) =>
       clearTimeout(t3);
       clearTimeout(t4);
     };
-  }, [onAnimationComplete]);
+  }, []);
 
   // 點擊任意處跳過開場
   const handleSkip = () => {
     setFadingOut(true);
-    if (onAnimationComplete) onAnimationComplete();
+    onComplete.current?.();
     setTimeout(() => setRemoved(true), 400);
   };
 
@@ -59,8 +63,8 @@ export const OpeningSplashScreen: React.FC<Props> = ({ onAnimationComplete }) =>
           <h1 className="opening-title">蕉葉堂 商賣台帳</h1>
           <p className="opening-subtitle">
             {lang === 'ja'
-              ? '一九四五年以前 戦前古書・資料定期収集機'
-              : '一九四五年以前 戰前古書・文獻定期收集台帳'}
+              ? '一九四五年以前 戦前古書 評価と商い'
+              : '一九四五年以前 戰前古書 估價與販售'}
           </p>
         </div>
 

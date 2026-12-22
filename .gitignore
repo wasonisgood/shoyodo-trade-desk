@@ -51,3 +51,8 @@ desktop.ini
 .idea/
 *.swp
 *.swo
+
+# Incremental build cache & live-check output
+.build-cache/
+probe-out/
+蕉葉堂商賣台帳*.exe

@@ -12,6 +12,7 @@
 .trade-item img, .trade-item .noimg { width: 44px; height: 58px; flex: none; object-fit: cover; border: 1px solid var(--hair); background: var(--paper-deep); }
 .trade-item .noimg { display: grid; place-items: center; color: var(--ink-faint); font-size: 0.9rem; }
 .trade-title { display: block; width: 100%; padding: 0; text-align: left; font-size: 0.92rem; line-height: 1.55; color: var(--ink); }
+button.trade-title { background: none; border: 0; font-family: inherit; cursor: pointer; }
 button.trade-title:hover { color: var(--shu); }
 .trade-meta { font-family: var(--gothic); font-size: 0.74rem; color: var(--ink-soft); line-height: 1.6; }
 .trade-sub { display: block; font-family: var(--gothic); font-size: 0.74rem; color: var(--ink-soft); }
@@ -48,3 +49,4 @@ button.trade-title:hover { color: var(--shu); }
   .trade-basis, .trade-modes, .trade-form.two { grid-template-columns: 1fr; }
   .trade-weights { columns: 2; }
 }
+.trade-page :is(input[type='radio'], input[type='checkbox']) { accent-color: var(--ink); }

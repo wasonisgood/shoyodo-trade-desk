@@ -54,7 +54,7 @@ export const ListingsView: React.FC<{ view: TradeView; signedIn: boolean }> = ({
           ))}
         </div>
         <span className="grow" />
-        <span className="small muted" role="status">{view.pending ? t('li.pending', { n: view.pending }) : t('li.synced')}</span>
+        <span className="small muted" role="status">{view.pending ? t('li.pending', { n: view.pending }) : signedIn ? t('li.synced') : ''}</span>
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
       {rows.length === 0 ? <p className="empty">{t('li.empty')}</p> : (

@@ -267,7 +267,8 @@ export const CustomWindowTitleBar: React.FC<Props> = ({
         <button
           type="button"
           onClick={() => onSelectTab('rules')}
-          style={{ padding: '2px 8px', border: '1px solid #666', color: '#b9b3a6', fontSize: '0.72rem', marginRight: 10, letterSpacing: '0.05em' }}
+          className="titlebar-shop"
+          style={{ background: 'none', cursor: 'pointer', padding: '2px 8px', border: '1px solid #666', color: '#b9b3a6', fontSize: '0.72rem', marginRight: 10, letterSpacing: '0.05em' }}
         >
           {shopkeeperName ? `商店：${shopkeeperName}` : t('ru.offline')}
         </button>

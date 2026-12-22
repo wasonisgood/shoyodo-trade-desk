@@ -41,7 +41,9 @@ const Basis: React.FC<{ row: TradeRow }> = ({ row }) => {
 
 export const AppraisalView: React.FC<{ view: TradeView }> = ({ view }) => {
   const { t } = useI18n();
-  const [tab, setTab] = useState<Verdict>('list');
+  const [picked, setTab] = useState<Verdict | null>(null);
+  // 未指定時顯示第一個有內容的分類
+  const tab: Verdict = picked ?? (!view.count.list && view.count.review ? 'review' : 'list');
   const [q, setQ] = useState('');
   const [open, setOpen] = useState<string | null>(null);
   const [shown, setShown] = useState(PAGE);
@@ -66,7 +68,7 @@ export const AppraisalView: React.FC<{ view: TradeView }> = ({ view }) => {
         <button className="btn btn-ink" disabled={busy || running} onClick={() => run(() => trade('process'))}>{running ? t('ap.running') : t('ap.run')}</button>
       </div>
       {error && <p className="notice" role="alert">{error}</p>}
-      {rows.length === 0 ? <p className="empty">{view.rows.length === 0 ? t('ap.empty') : t('cat.empty')}</p> : (
+      {rows.length === 0 ? <p className="empty">{view.rows.length === 0 ? t('ap.empty') : t('ap.none')}</p> : (
         <div className="table-scroll">
           <table className="ledger">
             <thead><tr>

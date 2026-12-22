@@ -66,7 +66,9 @@ export function useTrade() {
 
 /** 目錄持久化：啟動時自資料庫載入，之後只寫入有變動的品項 */
 export function useCatalogue(items: CrawledItem[], setItems: React.Dispatch<React.SetStateAction<CrawledItem[]>>) {
-  const saved = useRef<Map<string, CrawledItem> | null>(null);
+  const saved = useRef(new Map<string, CrawledItem>());
+  // 與載入的品項在同一次渲染生效：載入前排定的存檔拿的是空清單，若讓它執行會把整個目錄視為已刪除
+  const [ready, setReady] = useState(false);
 
   useEffect(() => {
     if (!tradeControl) return;
@@ -77,14 +79,15 @@ export function useCatalogue(items: CrawledItem[], setItems: React.Dispatch<Reac
           const have = new Set(prev.map((i) => i.id));
           return [...prev, ...list.filter((i) => !have.has(i.id))];
         });
+        setReady(true);
       })
       .catch((e) => console.error('載入目錄失敗:', e));
   }, [setItems]);
 
   useEffect(() => {
+    if (!ready) return;
     const t = window.setTimeout(() => {
       const prev = saved.current;
-      if (!prev) return;
       const next = new Map(items.map((i) => [i.id, i]));
       const upserts = items.filter((i) => prev.get(i.id) !== i);
       const removes = [...prev.keys()].filter((id) => !next.has(id));
@@ -97,5 +100,5 @@ export function useCatalogue(items: CrawledItem[], setItems: React.Dispatch<Reac
       });
     }, 400);
     return () => window.clearTimeout(t);
-  }, [items]);
+  }, [items, ready]);
 }
