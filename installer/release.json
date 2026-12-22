@@ -1,0 +1,11 @@
+{
+  "_comment": "版本號一律取自 package.json 的 version。每次發版前修改本檔的 minimumVersion / mandatory / notes，再執行 build_installer.ps1 與 publish_release.ps1。",
+  "githubRepo": "wasonisgood/shoyodo-archive-desk",
+  "installerFileName": "ShoyodoArchiveDesk-Setup.exe",
+  "minimumVersion": "1.0.0",
+  "mandatory": false,
+  "notes": {
+    "zh": "・首頁選單新增「已公開展示書籍」快速檢視與篩選欄位。\n・支援在書棚卡片與台帳表格中直接一鍵撤回與關閉品項公開展示。\n・優化全體管理員公開品項同步清點。",
+    "ja": "・首頁メニューに「公開中品目」の全体絞り込み・表示機能を追加。\n・書棚カードおよび台帳一覧から直接「公開停止」を行えるショートカット機能を追加。\n・全管理者の公開品目同期・棚卸しを改善。"
+  }
+}
