@@ -3,6 +3,9 @@ const cheerio = require('cheerio');
 const fs = require('fs');
 
 const path = require('path');
+const { parseEra } = require('./trade/features.cjs');
+const { safeUrl } = require('./trade/pipeline.cjs');
+const { parseYahooCard, yahooCards, yahooSold, mercariItems, mercariUrl, judgeStock, squash } = require('./marketParsers.cjs');
 
 // 其他電腦的瀏覽器安裝位置不一定相同：依環境變數組出所有常見路徑（Chrome 個人安裝、32/64 位元、Edge）
 function browserCandidates() {
@@ -73,41 +76,34 @@ class BrowserCrawlerEngine {
   }
 
   // 1. 日本の古本屋 (kosho.or.jp) 實地走查
-  async crawlKosho(keyword, maxPrice = 1500, maxYear = 1945, onLog, onNewItem, onlyInStock = true) {
+  async crawlKosho(keyword, maxPrice = 1500, maxYear = 1945, onLog, onNewItem, onlyInStock = true, { isKnown = () => false, maxPages = 3 } = {}) {
     await this.init();
     const page = await this.context.newPage();
     const items = [];
 
     try {
+     const seenIds = new Set();
+     // 新着順走查：整頁皆為已收載者時，後面只會更舊，不必再翻頁
+     for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
       const targetUrl = 'https://www.kosho.or.jp/products/list.php?mode=search_retry' +
         '&search_word=' + encodeURIComponent(keyword) +
         '&search_published_year_max=' + maxYear +
         '&search_price_max=' + maxPrice +
         (onlyInStock ? '&search_only_has_stock=1' : '') +
-        '&search_orderby=price' +
-        '&search_sorttype=asc' +
-        '&search_page_max=50&search_pageno=1';
+        '&search_orderby=update_date' +
+        '&search_sorttype=desc' +
+        '&search_page_max=50&search_pageno=' + pageNo;
 
-      if (onLog) onLog('crawler', `［日本の古本屋］連線檢索：語彙「${keyword}」年代≦${maxYear}年`, 'kosho');
+      if (onLog) onLog('crawler', `［日本の古本屋］連線檢索：語彙「${keyword}」年代≦${maxYear}年${pageNo > 1 ? `（第 ${pageNo} 頁）` : ''}`, 'kosho');
 
       await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
       // 等待 transactionid 重定向與頁面穩定
       await page.waitForTimeout(4000);
 
-      // 古本屋會以 transactionid 再次跳轉；頁面仍在導航時 page.content() 會失敗，等待穩定後重試
-      let html = '';
-      for (let attempt = 0; attempt < 4; attempt++) {
-        try {
-          await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {});
-          html = await page.content();
-          break;
-        } catch (e) {
-          if (attempt === 3) throw e;
-          await page.waitForTimeout(1500);
-        }
-      }
+      const html = await this.stableContent(page);
       const $ = cheerio.load(html);
-      const seenIds = new Set();
+      let onPage = 0;
+      let fresh = 0;
 
       $('a[href*="detail.php?product_id="]').each((i, el) => {
         const $a = $(el);
@@ -120,6 +116,7 @@ class BrowserCrawlerEngine {
         const title = $a.text().trim();
         if (!title) return; // 略過純圖片 a
         seenIds.add(pid);
+        onPage++;
 
         // 向上尋找包含價格的父商品卡片
         let $box = $a.closest('.product_item');
@@ -130,9 +127,7 @@ class BrowserCrawlerEngine {
         let cover = '';
         let seller = '日本の古本屋 出品書店';
         let meta = '';
-        let condition = '経年並';
-        let eraString = '戦前';
-        let yr = 1935;
+        let condition = '';
 
         if ($box.length) {
           const priceText = $box.find('.price').text();
@@ -149,22 +144,13 @@ class BrowserCrawlerEngine {
           if (base) seller = base;
 
           const dots = $box.find('.dot_border');
-          if (dots.length > 0) meta = dots.eq(0).text().trim();
-          if (dots.length > 1) condition = dots.eq(1).text().trim() || condition;
-
-          // 判斷年代
-          if (meta.includes('昭和')) {
-            const ym = meta.match(/昭和(\d+)/);
-            if (ym) { yr = 1925 + parseInt(ym[1], 10); eraString = `昭和${ym[1]}年 (${yr})`; }
-          } else if (meta.includes('大正')) {
-            const ym = meta.match(/大正(\d+)/);
-            if (ym) { yr = 1911 + parseInt(ym[1], 10); eraString = `大正${ym[1]}年 (${yr})`; }
-          } else if (meta.includes('明治')) {
-            const ym = meta.match(/明治(\d+)/);
-            if (ym) { yr = 1867 + parseInt(ym[1], 10); eraString = `明治${ym[1]}年 (${yr})`; }
-          }
+          // 依序為：書店與價格、書誌（出版者・年代・頁數）、解說
+          meta = squash(dots.eq(1).text());
+          // 部分書店附有通篇相同的免責說明，並非本書品相
+          condition = squash(dots.eq(2).text()).replace(/【状態に関する注意】.*$/, '').trim().slice(0, 300);
         }
 
+        const era = parseEra(meta, { biblio: true });
         const fullUrl = href.startsWith('http') ? href : 'https://www.kosho.or.jp' + (href.startsWith('/') ? '' : '/products/') + href;
 
         if (price > 0 && price <= maxPrice) {
@@ -176,17 +162,21 @@ class BrowserCrawlerEngine {
             coverImage: cover,
             externalUrl: fullUrl,
             sellerName: seller,
-            eraString,
-            publishYear: yr,
+            eraString: era.eraString,
+            publishYear: era.year,
+            saleType: 'fixed',
             condition,
-            description: meta ? `${meta} ｜ 状態：${condition}` : condition,
+            description: meta,
             crawledAt: Date.now(),
             matchedKeywords: [keyword]
           };
+          if (!isKnown(item)) fresh++;
           items.push(item);
           if (onNewItem) onNewItem(item);
         }
       });
+      if (onPage < 50 || fresh === 0) break;
+     }
     } catch (err) {
       if (onLog) onLog('warn', `［日本の古本屋］走查遇阻：${err.message}`, 'kosho');
     } finally {
@@ -196,191 +186,199 @@ class BrowserCrawlerEngine {
     return items;
   }
 
-  // 2. Yahoo! 拍賣 (auctions.yahoo.co.jp) 實地走查
+  // 2. Yahoo! 拍賣 (auctions.yahoo.co.jp) 實地走查（新着順）
   async crawlYahoo(keyword, maxPrice = 1500, onLog, onNewItem) {
-    await this.init();
-    const page = await this.context.newPage();
     const items = [];
-
     try {
       const searchKw = keyword.includes('戦前') ? keyword : `戦前 ${keyword}`;
-      const targetUrl = `https://auctions.yahoo.co.jp/search/search?p=${encodeURIComponent(searchKw)}&max=${maxPrice}&s1=cbids&o1=a`;
-
       if (onLog) onLog('crawler', `［ヤフオク］連線走查：語彙「${searchKw}」價格≦¥${maxPrice}`, 'yahoo');
-
-      await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
-      await page.waitForTimeout(3000);
-
-      const html = await page.content();
-      const $ = cheerio.load(html);
-      const seenIds = new Set();
-
-      $('a[href*="/jp/auction/"]').each((i, el) => {
-        const $a = $(el);
-        const href = $a.attr('href') || '';
-        const m = href.match(/\/auction\/([a-zA-Z0-9]+)/);
-        if (!m) return;
-        const aid = m[1];
-        if (seenIds.has(aid)) return;
-
-        const text = $a.text().trim();
-        if (text.length < 5) return;
-        seenIds.add(aid);
-
-        const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
-        const title = lines[0] || text;
-
-        let price = 0;
-        const pMatch = text.match(/([\d,]+)円/);
-        if (pMatch) price = parseInt(pMatch[1].replace(/,/g, ''), 10);
-
-        const $img = $a.find('img').length ? $a.find('img') : $a.closest('li').find('img');
-        const cover = $img.attr('data-src') || $img.attr('src') || '';
-        const bids = text.match(/入札\s*(\d+)/) ? text.match(/入札\s*(\d+)/)[1] : '0';
-
-        if (title && price > 0 && price <= maxPrice) {
-          const item = {
-            id: 'yahoo-' + aid,
-            source: 'yahoo',
-            title,
-            price,
-            coverImage: cover,
-            externalUrl: href,
-            sellerName: 'Yahoo!拍賣 出品者',
-            eraString: '戦前推定',
-            publishYear: 1941,
-            condition: `入札：${bids} 件`,
-            description: `Yahoo! オークション出品物。入札数：${bids} 件 ｜ 現在価格：¥${price}`,
-            crawledAt: Date.now(),
-            matchedKeywords: [keyword]
-          };
-          items.push(item);
-          if (onNewItem) onNewItem(item);
-        }
-      });
+      const html = await this.fetchHtml(`https://auctions.yahoo.co.jp/search/search?p=${encodeURIComponent(searchKw)}&max=${maxPrice}&s1=new&o1=d`);
+      for (const c of yahooCards(html)) {
+        const card = parseYahooCard(c.text, maxPrice);
+        if (!(card.price > 0) || card.price > maxPrice) continue;
+        const era = parseEra(c.title);
+        const item = {
+          id: 'yahoo-' + c.id,
+          source: 'yahoo',
+          title: c.title,
+          price: card.price,
+          coverImage: c.cover,
+          externalUrl: `https://auctions.yahoo.co.jp/jp/auction/${c.id}`,
+          sellerName: 'Yahoo!拍賣 出品者',
+          eraString: era.eraString,
+          publishYear: era.year,
+          condition: '',
+          description: card.saleType === 'fixed' ? '即決（可立即購入）' : '競標中',
+          saleType: card.saleType,
+          shippingJpy: card.shippingJpy,
+          shippingIncluded: card.shippingIncluded,
+          crawledAt: Date.now(),
+          matchedKeywords: [keyword]
+        };
+        items.push(item);
+        if (onNewItem) onNewItem(item);
+      }
     } catch (err) {
       if (onLog) onLog('warn', `［ヤフオク］走查遇阻：${err.message}`, 'yahoo');
-    } finally {
-      await page.close().catch(() => {});
     }
-
     return items;
   }
 
-  // 3. Mercari 煤爐 (jp.mercari.com) 實地走查
+  // 3. Mercari 煤爐 (jp.mercari.com) 實地走查（新着順）
   async crawlMercari(keyword, maxPrice = 1500, onLog, onNewItem) {
-    await this.init();
-    const page = await this.context.newPage();
     const items = [];
-    const seenIds = new Set();
-
     try {
       const searchKw = keyword.includes('戦前') ? keyword : `戦前 ${keyword}`;
-      const targetUrl = `https://jp.mercari.com/search?keyword=${encodeURIComponent(searchKw)}&price_max=${maxPrice}&status=on_sale&sort=price&order=asc`;
-
       if (onLog) onLog('crawler', `［メルカリ］連線走查：語彙「${searchKw}」價格≦¥${maxPrice}`, 'mercari');
-
-      // 監聽並攔截 Mercari 後端 JSON 實體 API
-      page.on('response', async res => {
-        const u = res.url();
-        if (u.includes('api.mercari.jp') && u.includes('entities:search')) {
-          try {
-            const json = await res.json();
-            if (json.items && Array.isArray(json.items)) {
-              json.items.forEach(m => {
-                const id = m.id;
-                if (seenIds.has(id)) return;
-                seenIds.add(id);
-
-                const price = parseInt(m.price, 10) || 0;
-                const title = m.name || m.title || '';
-                const thumb = (m.thumbnails && m.thumbnails[0]) || '';
-                const fullUrl = `https://jp.mercari.com/item/${id}`;
-
-                if (price > 0 && price <= maxPrice && title) {
-                  const it = {
-                    id: 'mercari-' + id,
-                    source: 'mercari',
-                    title,
-                    price,
-                    coverImage: thumb,
-                    externalUrl: fullUrl,
-                    sellerName: 'メルカリ出品者',
-                    eraString: '戦前資料',
-                    publishYear: 1942,
-                    condition: '在售商品',
-                    description: `メルカリ在售古書。含運即購價格：¥${price}`,
-                    crawledAt: Date.now(),
-                    matchedKeywords: [keyword]
-                  };
-                  items.push(it);
-                  if (onNewItem) onNewItem(it);
-                }
-              });
-            }
-          } catch (e) {}
-        }
-      });
-
-      await page.goto(targetUrl, { waitUntil: 'domcontentloaded', timeout: 35000 });
-      await page.waitForTimeout(5000);
-
-      // 若攔截未滿足，以 Cheerio DOM 備援解析
-      if (items.length === 0) {
-        const html = await page.content();
-        const $ = cheerio.load(html);
-        $('a[href*="/item/m"]').each((i, el) => {
-          const $a = $(el);
-          const href = $a.attr('href') || '';
-          const m = href.match(/\/item\/(m\d+)/);
-          if (!m) return;
-          const mid = m[1];
-          if (seenIds.has(mid)) return;
-          seenIds.add(mid);
-
-          const fullUrl = href.startsWith('http') ? href : 'https://jp.mercari.com' + href;
-          const ariaLabel = $a.attr('aria-label') || '';
-          const $img = $a.find('img');
-          const alt = $img.attr('alt') || '';
-          const title = (ariaLabel || alt || $a.text()).replace(/のサムネイル$/, '').trim();
-          const cover = $img.attr('src') || '';
-
-          let price = 300; // 煤爐最低起售價
-          const pMatch = (ariaLabel + ' ' + $a.text()).match(/[¥￥]([\d,]+)/);
-          if (pMatch) price = parseInt(pMatch[1].replace(/,/g, ''), 10);
-
-          if (title && price <= maxPrice) {
-            const it = {
-              id: 'mercari-' + mid,
-              source: 'mercari',
-              title,
-              price,
-              coverImage: cover,
-              externalUrl: fullUrl,
-              sellerName: 'メルカリ出品者',
-              eraString: '戦前資料',
-              publishYear: 1942,
-              condition: '在售商品',
-              description: `メルカリ在售古書。含運即購價格：¥${price}`,
-              crawledAt: Date.now(),
-              matchedKeywords: [keyword]
-            };
-            items.push(it);
-            if (onNewItem) onNewItem(it);
-          }
-        });
+      const found = await this.searchMercari(`https://jp.mercari.com/search?keyword=${encodeURIComponent(searchKw)}&price_max=${maxPrice}&status=on_sale&sort=created_time&order=desc`);
+      for (const m of found) {
+        if (m.price > maxPrice) continue;
+        const era = parseEra(m.title);
+        const item = {
+          id: 'mercari-' + m.id,
+          source: 'mercari',
+          title: m.title,
+          price: m.price,
+          coverImage: m.thumb,
+          externalUrl: mercariUrl(m.id),
+          sellerName: 'メルカリ出品者',
+          eraString: era.eraString,
+          publishYear: era.year,
+          condition: '',
+          description: m.freeShipping ? '送料込み' : '',
+          saleType: 'fixed',
+          shippingIncluded: m.freeShipping,
+          crawledAt: Date.now(),
+          matchedKeywords: [keyword]
+        };
+        items.push(item);
+        if (onNewItem) onNewItem(item);
       }
     } catch (err) {
       if (onLog) onLog('warn', `［メルカリ］走查遇阻：${err.message}`, 'mercari');
-    } finally {
-      await page.close().catch(() => {});
     }
-
     return items;
   }
 
+  // 古本屋會以 transactionid 再次跳轉；頁面仍在導航時 page.content() 會失敗，等待穩定後重試
+  async stableContent(page) {
+    for (let attempt = 0; ; attempt++) {
+      try {
+        await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {});
+        return await page.content();
+      } catch (e) {
+        if (attempt >= 3) throw e;
+        await page.waitForTimeout(1500);
+      }
+    }
+  }
+
+  async fetchHtml(url, wait = 3000) {
+    await this.init();
+    const page = await this.context.newPage();
+    try {
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 35000 });
+      await page.waitForTimeout(wait);
+      return await this.stableContent(page);
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+
+  // 監聽並攔截 Mercari 後端 JSON 實體 API；攔截不到時以 DOM 備援
+  async searchMercari(url) {
+    await this.init();
+    const page = await this.context.newPage();
+    const found = new Map();
+    try {
+      page.on('response', async res => {
+        const u = res.url();
+        if (!u.includes('api.mercari.jp') || !u.includes('entities:search')) return;
+        try { mercariItems(await res.json()).forEach(m => found.set(m.id, m)); } catch (_) {}
+      });
+      await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 35000 });
+      await page.waitForTimeout(5000);
+      if (found.size === 0) {
+        const $ = cheerio.load(await page.content());
+        $('a[href*="/item/m"]').each((i, el) => {
+          const $a = $(el);
+          const id = ($a.attr('href') || '').match(/\/item\/(m\d+)/)?.[1];
+          if (!id || found.has(id)) return;
+          const label = $a.attr('aria-label') || $a.find('[aria-label]').attr('aria-label') || '';
+          const alt = $a.find('img').attr('alt') || '';
+          const title = (alt || label || $a.text()).replace(/のサムネイル$/, '').trim();
+          const price = parseInt(((label + ' ' + $a.text()).match(/[¥￥]\s*([\d,]+)/)?.[1] || '').replace(/,/g, ''), 10);
+          // 讀不到價格就不收，不以預設值代替
+          if (title && price > 0) found.set(id, { id, title, price, status: '', thumb: $a.find('img').attr('src') || '', freeShipping: false });
+        });
+      }
+      return [...found.values()];
+    } finally {
+      await page.close().catch(() => {});
+    }
+  }
+
+  // 成交相場：ヤフオク落札相場＋メルカリ売り切れ。估價的主要依據
+  async crawlSold(query, sites = {}, onLog) {
+    const out = [];
+    if (onLog) onLog('crawler', `［成交相場］查詢「${query}」`, 'yahoo');
+    if (sites.yahoo !== false) {
+      try {
+        out.push(...yahooSold(await this.fetchHtml(`https://auctions.yahoo.co.jp/closedsearch/closedsearch?p=${encodeURIComponent(query)}`)));
+      } catch (err) {
+        if (onLog) onLog('warn', `［落札相場］「${query}」：${err.message}`, 'yahoo');
+      }
+    }
+    if (sites.mercari !== false) {
+      try {
+        const sold = await this.searchMercari(`https://jp.mercari.com/search?keyword=${encodeURIComponent(query)}&status=sold_out%7Ctrading&sort=created_time&order=desc`);
+        sold.filter(m => /TRADING|SOLD/i.test(m.status)).forEach(m => out.push({ id: 'mercari-' + m.id, source: 'mercari', title: m.title, price: m.price, soldAt: m.updated, url: mercariUrl(m.id), coverImage: m.thumb }));
+      } catch (err) {
+        if (onLog) onLog('warn', `［売り切れ相場］「${query}」：${err.message}`, 'mercari');
+      }
+    }
+    return out;
+  }
+
+  // 逐件開啟來源頁確認是否仍可購買；僅限白名單主機，每件間隔 2.5 秒
+  async checkAvailability(targets, onResult) {
+    await this.init();
+    for (const t of targets) {
+      const url = safeUrl(t.source, t.url);
+      let result = { status: 'unknown' };
+      if (url) {
+        const page = await this.context.newPage();
+        try {
+          const res = await page.goto(url, { waitUntil: 'domcontentloaded', timeout: 35000 });
+          await page.waitForTimeout(t.source === 'mercari' ? 5000 : 3500);
+          await page.waitForLoadState('load', { timeout: 15000 }).catch(() => {});
+          if (safeUrl(t.source, page.url())) {
+            const info = await page.evaluate((source) => {
+              const label = (e) => (e.innerText || e.value || e.alt || '').trim();
+              // 推薦商品區也會出現相同字樣，僅認文字完全相符的購買按鈕
+              const re = source === 'mercari' ? /^(購入手続きへ|売り切れました)$/ : /^(今すぐ落札(する)?|入札する|購入手続き(へ|に進む)?)$/;
+              return {
+                text: document.body.innerText.slice(0, 6000),
+                checkout: Array.from(document.querySelectorAll('button,a,[role="button"]')).map(label).filter((x) => re.test(x)).join('|'),
+                metaPrice: document.querySelector('meta[name="product:price:amount"]')?.content || '',
+                ld: Array.from(document.querySelectorAll('script[type="application/ld+json"]')).map((x) => x.textContent),
+              };
+            }, t.source);
+            result = judgeStock(t.source, { ...info, status: res ? res.status() : 0 });
+          }
+        } catch (_) {
+          // 逾時或連線失敗：維持 unknown
+        } finally {
+          await page.close().catch(() => {});
+        }
+        await new Promise(r => setTimeout(r, 2500));
+      }
+      onResult(t, result);
+    }
+  }
+
   // 完整走查週期：逐一走查「全部」抽出語彙，套用除外語彙並跨語彙去重
-  async runFullCycle(config, onLog, onNewItem) {
+  async runFullCycle(config, onLog, onNewItem, isKnown) {
     const keywords = (config.keywords || []).map(k => String(k).trim()).filter(Boolean);
     if (keywords.length === 0) keywords.push('戦前');
     const excludes = (config.excludeKeywords || []).map(k => String(k).trim()).filter(Boolean);
@@ -397,6 +395,8 @@ class BrowserCrawlerEngine {
     let excludedCount = 0;
 
     const accept = (item) => {
+      // 年代明確晚於基準者不收；年代不詳者保留，交由選品階段人工判斷
+      if (item.publishYear && item.publishYear > maxYear) { excludedCount++; return; }
       const text = `${item.title || ''} ${item.description || ''}`;
       if (excludes.some(x => text.includes(x))) { excludedCount++; return; }
       const prev = seen.get(item.id);
@@ -424,7 +424,7 @@ class BrowserCrawlerEngine {
     };
 
     try {
-      await runSite('kosho', '日本の古本屋', kw => this.crawlKosho(kw, maxPrice, maxYear, onLog, accept, onlyInStock));
+      await runSite('kosho', '日本の古本屋', kw => this.crawlKosho(kw, maxPrice, maxYear, onLog, accept, onlyInStock, { isKnown }));
       await runSite('yahoo', 'ヤフオク', kw => this.crawlYahoo(kw, maxPrice, onLog, accept));
       await runSite('mercari', 'メルカリ', kw => this.crawlMercari(kw, maxPrice, onLog, accept));
     } finally {
@@ -432,7 +432,7 @@ class BrowserCrawlerEngine {
       await this.close();
     }
 
-    if (onLog) onLog('success', `〔巡行完了〕本次共收載 ${allFound.length} 件` + (excludedCount ? `（依除外語彙略過 ${excludedCount} 件）` : ''));
+    if (onLog) onLog('success', `〔巡行完了〕本次共收載 ${allFound.length} 件` + (excludedCount ? `（依除外語彙與年代略過 ${excludedCount} 件）` : ''));
     return allFound;
   }
 }

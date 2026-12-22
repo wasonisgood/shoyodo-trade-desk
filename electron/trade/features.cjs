@@ -19,8 +19,8 @@ function kanjiNum(s) {
   return [...s].reduce((n, c) => n * 10 + (KANJI[c] ?? NaN), 0);
 }
 
-/** 由文字判讀出版年；判讀不出回 { year: null } */
-function parseEra(raw) {
+/** 由文字判讀出版年；判讀不出回 { year: null }。biblio＝書誌欄，另接受「明43・4」「大2」與裸西元年 */
+function parseEra(raw, { biblio = false } = {}) {
   const text = toHalf(raw);
   const hits = [];
   const re = /(明治|大正|昭和|平成|令和)\s*([0-9]{1,2}|[〇零元一二三四五六七八九十拾廿]{1,4})(?=\s*(?:年|\.|・|\/|-|、|,|\s|\)|$|初|再|発|刊|版|頃))/g;
@@ -31,6 +31,17 @@ function parseEra(raw) {
   }
   const west = /(?<!\d)(1[6-9]\d{2}|20[0-2]\d)\s*年/g;
   while ((m = west.exec(text))) hits.push({ year: parseInt(m[1], 10), eraString: `${m[1]}年` });
+  if (biblio) {
+    const FULL = { 明: '明治', 大: '大正', 昭: '昭和' };
+    const abbr = /(?:^|[、,・\s(])(明|大|昭)\s?([0-9]{1,2}|[元一二三四五六七八九十拾廿]{1,4})(?=\s*(?:[・.、,\s年)]|$))/g;
+    while ((m = abbr.exec(text))) {
+      const era = FULL[m[1]];
+      const n = kanjiNum(m[2]);
+      if (n >= 1 && n <= ERA_MAX[era]) hits.push({ year: ERA_BASE[era] + n, eraString: `${era}${n}年 (${ERA_BASE[era] + n})` });
+    }
+    const bare = /(?:^|[、,\s])(1[6-9]\d{2}|20[0-2]\d)(?=[、,.\s]|$)/g;
+    while ((m = bare.exec(text))) hits.push({ year: parseInt(m[1], 10), eraString: `${m[1]}年` });
+  }
   if (!hits.length) {
     const era = text.match(/江戸|明治|大正|昭和初期|戦前/);
     return { year: null, eraString: era ? `${era[0]}（年不詳）` : '年代不詳' };
