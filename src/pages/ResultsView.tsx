@@ -164,7 +164,7 @@ export const ResultsView: React.FC<Props> = ({
                   <span className="n">{allItems.length}</span>
                 </button>
               </li>
-              <li>
+              {onTogglePublic && <li>
                 <button
                   className={selectedListId === '__public__' ? 'on' : ''}
                   onClick={() => onSelectList('__public__')}
@@ -174,7 +174,7 @@ export const ResultsView: React.FC<Props> = ({
                   <span style={{ fontWeight: 600 }}>〔公〕{t('cat.publicList')}</span>
                   <span className="n">{publicAllCount}</span>
                 </button>
-              </li>
+              </li>}
               {booklists.map((l) => (
                 <li key={l.id}>
                   <button className={selectedListId === l.id ? 'on' : ''} onClick={() => onSelectList(l.id)} title={l.criteria?.keywords.join('、')}>
