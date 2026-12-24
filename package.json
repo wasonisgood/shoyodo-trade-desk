@@ -11,7 +11,7 @@
     "app": "electron .",
     "start": "vite build && electron .",
     "dist": "npm run build && electron-builder --win portable",
-    "test": "node --test \"test/*.test.cjs\"",
+    "test": "node --experimental-sqlite --test \"test/*.test.cjs\"",
     "build:app": "node scripts/build-incremental.mjs --app",
     "build:inc": "node scripts/build-incremental.mjs"
   },

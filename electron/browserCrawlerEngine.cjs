@@ -4,6 +4,7 @@ const fs = require('fs');
 
 const path = require('path');
 const { parseEra } = require('./trade/features.cjs');
+const { acceptEra } = require('./trade/era.cjs');
 const { safeUrl } = require('./trade/pipeline.cjs');
 const { parseYahooCard, yahooCards, yahooSold, mercariItems, mercariUrl, judgeStock, squash } = require('./marketParsers.cjs');
 
@@ -76,7 +77,7 @@ class BrowserCrawlerEngine {
   }
 
   // 1. 日本の古本屋 (kosho.or.jp) 實地走查
-  async crawlKosho(keyword, maxPrice = 1500, maxYear = 1945, onLog, onNewItem, onlyInStock = true, { isKnown = () => false, maxPages = 3 } = {}) {
+  async crawlKosho(keyword, maxPrice = 1500, maxYear = 1945, onLog, onNewItem, onlyInStock = true, { isKnown = () => false, maxPages = 3, deep = null, deepPages = 2 } = {}) {
     await this.init();
     const page = await this.context.newPage();
     const items = [];
@@ -84,7 +85,15 @@ class BrowserCrawlerEngine {
     try {
      const seenIds = new Set();
      // 新着順走查：整頁皆為已收載者時，後面只會更舊，不必再翻頁
-     for (let pageNo = 1; pageNo <= maxPages; pageNo++) {
+     // 新着走完後，再從上次停下的頁數往舊的方向補走幾頁，否則較早上架的戰前書永遠看不到
+     const deepKey = `${keyword}|${maxYear}|${maxPrice}|${onlyInStock}`;
+     const deepStart = deep ? Math.max(deep.get(deepKey) || 0, maxPages + 1) : 0;
+     const pages = Array.from({ length: maxPages }, (_, i) => i + 1).concat(deep ? Array.from({ length: deepPages }, (_, i) => deepStart + i) : []);
+     let lastPage = Infinity;
+     let newestDone = false;
+     for (const pageNo of pages) {
+      const isDeep = pageNo > maxPages;
+      if (pageNo > lastPage || (newestDone && !isDeep)) continue;
       const targetUrl = 'https://www.kosho.or.jp/products/list.php?mode=search_retry' +
         '&search_word=' + encodeURIComponent(keyword) +
         '&search_published_year_max=' + maxYear +
@@ -175,7 +184,10 @@ class BrowserCrawlerEngine {
           if (onNewItem) onNewItem(item);
         }
       });
-      if (onPage < 50 || fresh === 0) break;
+      if (onPage < 50) lastPage = pageNo;
+      if (!isDeep && fresh === 0) newestDone = true;
+      // 走到底就從頭補起；頁面沒讀到內容（多半是連線問題）時不移動位置
+      if (isDeep && onPage) deep.set(deepKey, onPage < 50 ? 0 : pageNo + 1);
      }
     } catch (err) {
       if (onLog) onLog('warn', `［日本の古本屋］走查遇阻：${err.message}`, 'kosho');
@@ -378,12 +390,13 @@ class BrowserCrawlerEngine {
   }
 
   // 完整走查週期：逐一走查「全部」抽出語彙，套用除外語彙並跨語彙去重
-  async runFullCycle(config, onLog, onNewItem, isKnown) {
+  async runFullCycle(config, onLog, onNewItem, isKnown, deep) {
     const keywords = (config.keywords || []).map(k => String(k).trim()).filter(Boolean);
     if (keywords.length === 0) keywords.push('戦前');
     const excludes = (config.excludeKeywords || []).map(k => String(k).trim()).filter(Boolean);
     const maxPrice = config.maxPrice || 1500;
     const maxYear = config.maxYear || 1945;
+    const keepUndated = config.keepUndated === true;
     const onlyInStock = config.onlyInStock !== false;
     const sites = config.enabledSites || {};
 
@@ -393,10 +406,13 @@ class BrowserCrawlerEngine {
     const allFound = [];
     const seen = new Map(); // id -> item（跨語彙去重，合併命中語彙）
     let excludedCount = 0;
+    const dropped = new Map(); // 年代不合而未收者；同一件會被多個語彙查到，以 id 計
 
     const accept = (item) => {
-      // 年代明確晚於基準者不收；年代不詳者保留，交由選品階段人工判斷
-      if (item.publishYear && item.publishYear > maxYear) { excludedCount++; return; }
+      // 市場搜尋「戦前 ○○」會混入談戰前的戰後書：沒有戰前證據者不收（判準見 trade/era.cjs）
+      const era = acceptEra(item, { maxYear, keepUndated });
+      if (!era.ok) { dropped.set(item.id, era.verdict); return; }
+      item.eraVerdict = era.verdict;
       const text = `${item.title || ''} ${item.description || ''}`;
       if (excludes.some(x => text.includes(x))) { excludedCount++; return; }
       const prev = seen.get(item.id);
@@ -412,6 +428,7 @@ class BrowserCrawlerEngine {
     const runSite = async (siteKey, label, fn) => {
       if (!sites[siteKey]) return;
       const before = allFound.length;
+      const beforeDropped = dropped.size;
       if (onLog) onLog('info', `［${label}］開始巡行檢索...`, siteKey);
       for (const kw of keywords) {
         try {
@@ -420,11 +437,11 @@ class BrowserCrawlerEngine {
           if (onLog) onLog('warn', `［${label}］語彙「${kw}」走查失敗：${err.message}`, siteKey);
         }
       }
-      if (onLog) onLog('success', `［${label}］巡行完畢，共收載 ${allFound.length - before} 件`, siteKey);
+      if (onLog) onLog('success', `［${label}］巡行完畢，共收載 ${allFound.length - before} 件` + (dropped.size > beforeDropped ? `，年代不合略過 ${dropped.size - beforeDropped} 件` : ''), siteKey);
     };
 
     try {
-      await runSite('kosho', '日本の古本屋', kw => this.crawlKosho(kw, maxPrice, maxYear, onLog, accept, onlyInStock, { isKnown }));
+      await runSite('kosho', '日本の古本屋', kw => this.crawlKosho(kw, maxPrice, maxYear, onLog, accept, onlyInStock, { isKnown, deep }));
       await runSite('yahoo', 'ヤフオク', kw => this.crawlYahoo(kw, maxPrice, onLog, accept));
       await runSite('mercari', 'メルカリ', kw => this.crawlMercari(kw, maxPrice, onLog, accept));
     } finally {
@@ -432,7 +449,11 @@ class BrowserCrawlerEngine {
       await this.close();
     }
 
-    if (onLog) onLog('success', `〔巡行完了〕本次共收載 ${allFound.length} 件` + (excludedCount ? `（依除外語彙與年代略過 ${excludedCount} 件）` : ''));
+    if (onLog) onLog('success', `〔巡行完了〕本次共收載 ${allFound.length} 件` + (excludedCount ? `（依除外語彙略過 ${excludedCount} 件）` : ''));
+    if (dropped.size && onLog) {
+      const undated = [...dropped.values()].filter((v) => v === 'unknown').length;
+      onLog('info', `〔年代篩選〕戰後品略過 ${dropped.size - undated} 件，看不出是戰前者略過 ${undated} 件` + (undated ? '（可在巡行條件改為一併收載）' : ''));
+    }
     return allFound;
   }
 }

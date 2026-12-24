@@ -74,6 +74,8 @@ function saveSeenIds(arr) {
   }
 }
 
+const prospectSync = require('./prospectSync.cjs');
+
 function readSharedBridge() {
   try {
     if (fs.existsSync(bridgePath())) {
@@ -512,7 +514,7 @@ ipcMain.handle('crawler-start-scan', async (_event, config) => {
   try {
     // 新着順走查：古本屋整頁皆為已收載者時提早結束
     const isKnown = (it) => Boolean(trade.db.get('SELECT 1 FROM items WHERE id=? AND price=?', it.id, it.price));
-    const items = await withBrowser((engine) => engine.runFullCycle(config, logSender, (item) => sendToRenderer('crawler-new-item', item), isKnown));
+    const items = await withBrowser((engine) => engine.runFullCycle(config, logSender, (item) => sendToRenderer('crawler-new-item', item), isKnown, trade.koshoDeep()));
 
     // 與已見記錄比對，只有真正首次出現的品項才算「新收載」
     const seenArr = loadSeenIds();
@@ -560,17 +562,15 @@ ipcMain.handle('bridge-get-data', () => {
 
 ipcMain.handle('bridge-add-prospect', (_e, item) => {
   const data = readSharedBridge();
-  const exists = data.prospects.some(p => p.id === item.id || (p.externalUrl && item.externalUrl && p.externalUrl === item.externalUrl));
-  if (!exists) {
-    data.prospects.unshift({ ...item, addedAt: Date.now() });
-    writeSharedBridge(data);
-  }
+  if (prospectSync.addProspect(data, item)) writeSharedBridge(data);
   return data;
 });
 
-ipcMain.handle('bridge-promote-to-book', (_e, book) => {
+ipcMain.handle('bridge-promote-to-book', (_e, book, prospectId) => {
   const data = readSharedBridge();
   data.books.unshift({ ...book, receivedAt: Date.now() });
+  // 網站端列為「已購得」，由管理者在後台編入藏書
+  if (prospectId) prospectSync.closeProspect(data, prospectId, 'acquired');
   data.prospects = data.prospects.filter(p => p.id !== book.id && p.title !== book.title);
   writeSharedBridge(data);
   return data;
@@ -578,9 +578,31 @@ ipcMain.handle('bridge-promote-to-book', (_e, book) => {
 
 ipcMain.handle('bridge-remove-prospect', (_e, prospectId) => {
   const data = readSharedBridge();
-  data.prospects = data.prospects.filter(p => p.id !== prospectId);
+  prospectSync.closeProspect(data, prospectId, 'dismissed');
   writeSharedBridge(data);
   return data;
+});
+
+// 候補的雲端共享：前端登入商店後取走佇列、送達後回報，並交回雲端清單
+ipcMain.handle('bridge-cloud-queue', () => {
+  const data = readSharedBridge();
+  if (prospectSync.seed(data)) writeSharedBridge(data);
+  return data.queue || [];
+});
+ipcMain.handle('bridge-cloud-ack', (_e, done) => {
+  const data = readSharedBridge();
+  prospectSync.ack(data, Array.isArray(done) ? done : []);
+  writeSharedBridge(data);
+});
+ipcMain.handle('bridge-cloud-apply', (_e, cloud) => {
+  const data = readSharedBridge();
+  if (Array.isArray(cloud) && prospectSync.applyCloud(data, cloud)) writeSharedBridge(data);
+});
+ipcMain.handle('bridge-cloud-wishes', (_e, wishes) => {
+  const data = readSharedBridge();
+  if (!Array.isArray(wishes) || JSON.stringify(data.wishes) === JSON.stringify(wishes)) return;
+  data.wishes = wishes;
+  writeSharedBridge(data);
 });
 
 app.whenReady().then(() => {

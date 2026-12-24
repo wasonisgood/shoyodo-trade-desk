@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CrawledItem } from '../types';
 import { signOutShop, watchShopkeeper, type Shopkeeper } from './firebase';
 import { flushOutbox, watchOrders } from './shopSync';
+import { flushProspects, watchProspects } from './prospectSync';
 import { trade, tradeControl, type TradeView } from './trade';
 
 const EMPTY: TradeView = { rows: [], listings: [], fulfilments: [], count: {}, pending: 0, stage: null };
@@ -20,6 +21,8 @@ export function useTrade() {
       const v = await trade<TradeView>('view');
       setView(v);
       if (v.pending && signedIn.current) await flushOutbox();
+      // 巡行收載後送出新見出；失敗由定時重試處理，錯誤在 watchProspects 回報
+      if (signedIn.current) await flushProspects().catch(() => {});
     } catch (e: any) {
       setShopError(e.message);
     }
@@ -45,19 +48,24 @@ export function useTrade() {
   useEffect(() => {
     if (!tradeControl) return;
     let stopOrders: (() => void) | undefined;
+    let stopProspects: (() => void) | undefined;
     const stop = watchShopkeeper((who, error) => {
       stopOrders?.();
       stopOrders = undefined;
+      stopProspects?.();
+      stopProspects = undefined;
       signedIn.current = Boolean(who);
       setShopkeeper(who);
       setShopError(error ?? null);
       if (!who) return;
       stopOrders = watchOrders(setShopError);
+      stopProspects = watchProspects(setShopError);
       refresh();
     });
     return () => {
       stop();
       stopOrders?.();
+      stopProspects?.();
     };
   }, [refresh]);
 

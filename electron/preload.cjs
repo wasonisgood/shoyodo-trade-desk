@@ -28,8 +28,12 @@ contextBridge.exposeInMainWorld('desktopControl', {
 contextBridge.exposeInMainWorld('bridgeControl', {
   getSharedData: () => ipcRenderer.invoke('bridge-get-data'),
   addProspect: (item) => ipcRenderer.invoke('bridge-add-prospect', item),
-  promoteToBook: (book) => ipcRenderer.invoke('bridge-promote-to-book', book),
+  promoteToBook: (book, prospectId) => ipcRenderer.invoke('bridge-promote-to-book', book, prospectId),
   removeProspect: (id) => ipcRenderer.invoke('bridge-remove-prospect', id),
+  cloudQueue: () => ipcRenderer.invoke('bridge-cloud-queue'),
+  cloudAck: (done) => ipcRenderer.invoke('bridge-cloud-ack', done),
+  cloudApply: (list) => ipcRenderer.invoke('bridge-cloud-apply', list),
+  cloudWishes: (list) => ipcRenderer.invoke('bridge-cloud-wishes', list),
   onDataUpdated: (callback) => {
     const handler = (_event, data) => callback(data);
     ipcRenderer.on('bridge-data-updated', handler);

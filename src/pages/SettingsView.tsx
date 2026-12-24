@@ -366,6 +366,17 @@ export const SettingsView: React.FC<Props> = ({ config, onSaveConfig }) => {
             <label className="check">
               <input
                 type="checkbox"
+                checked={localConfig.keepUndated === true}
+                onChange={(e) =>
+                  setLocalConfig({ ...localConfig, keepUndated: e.target.checked })
+                }
+              />
+              <span>{t('set.keepUndated')}</span>
+            </label>
+
+            <label className="check">
+              <input
+                type="checkbox"
                 checked={localConfig.notifyOnNewFinds}
                 onChange={(e) =>
                   setLocalConfig({ ...localConfig, notifyOnNewFinds: e.target.checked })
