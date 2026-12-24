@@ -45,31 +45,33 @@ function closeProspect(data, id, status, now = Date.now()) {
   if (ID.test(id)) enqueue(data, id, status, now, p ? toDoc(p) || undefined : undefined);
 }
 
-/** 首次連上雲端：把以前只存在本機的候補一併排入 */
+/** 還沒上過雲端的候補一併排入：升級前留下的，以及共用同一檔案的舊版巡回台帳加入的 */
 function seed(data) {
-  if (data.cloudSeeded) return false;
   const queued = new Set((data.queue || []).map((q) => q.id));
+  let n = 0;
   for (const p of data.prospects) {
-    const doc = queued.has(p.id) ? null : toDoc(p);
-    if (doc) enqueue(data, p.id, 'candidate', p.addedAt || 0, doc);
+    const doc = p.cloud || queued.has(p.id) ? null : toDoc(p);
+    if (doc) n++, enqueue(data, p.id, 'candidate', p.addedAt || 0, doc);
   }
-  data.cloudSeeded = true;
-  return true;
+  return n > 0;
 }
 
 /** 已送達者移出佇列；送出期間又有新動作（at 不同）者留下 */
 function ack(data, done) {
   const at = new Map(done.map((d) => [d.id, d.at]));
   data.queue = (data.queue || []).filter((q) => at.get(q.id) !== q.at);
+  data.prospects.forEach((p) => { if (at.has(p.id)) p.cloud = true; });
 }
 
 /** 以雲端候補取代本機清單；尚未送出的本機動作優先，雲端收不進的品項保留 */
 function applyCloud(data, cloud) {
-  const queue = new Map((data.queue || []).map((q) => [q.id, q]));
+  let queue;
   const before = JSON.stringify(data.prospects);
+  seed(data);
+  queue = new Map((data.queue || []).map((q) => [q.id, q]));
   const inCloud = new Set(cloud.map((p) => p.id));
   data.prospects = [
-    ...cloud.filter((p) => !queue.has(p.id) || queue.get(p.id).status === 'candidate'),
+    ...cloud.filter((p) => !queue.has(p.id) || queue.get(p.id).status === 'candidate').map((p) => ({ ...p, cloud: true })),
     ...data.prospects.filter((p) => !inCloud.has(p.id) && (queue.get(p.id)?.status === 'candidate' || !toDoc(p))),
   ].sort((a, b) => (b.addedAt || 0) - (a.addedAt || 0));
   return JSON.stringify(data.prospects) !== before;

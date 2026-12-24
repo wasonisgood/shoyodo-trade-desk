@@ -285,5 +285,5 @@ test('目錄逐列增量儲存', () => {
   const { p } = make();
   p.catalogueSave({ upserts: [{ id: 'a', crawledAt: 1 }, { id: 'b', crawledAt: 2 }] });
   p.catalogueSave({ upserts: [{ id: 'a', crawledAt: 1, x: 1 }], removes: ['b'] });
-  assert.deepEqual(p.catalogueLoad(), [{ id: 'a', crawledAt: 1, x: 1 }]);
+  assert.deepEqual(p.catalogueLoad(), [{ id: 'a', crawledAt: 1, x: 1, eraVerdict: 'unknown' }]);
 });
