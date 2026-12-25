@@ -10,6 +10,8 @@
 const crypto = require('crypto');
 const { extract, parseEra, FEATURE_NAMES, FEATURE_VERSION } = require('./features.cjs');
 const V = require('./valuation.cjs');
+const { acceptEra } = require('./era.cjs');
+const { toDoc } = require('../prospectSync.cjs');
 const { DEFAULT_SETTINGS, decide } = require('./policy.cjs');
 const { createAppraiser, FatalAiError, PROMPT_VERSION } = require('./aiAppraiser.cjs');
 
@@ -625,7 +627,31 @@ class TradePipeline {
 
   /* ───── 目錄（取代 localStorage，逐列增量寫入） ───── */
   catalogueLoad() {
-    return this.db.all('SELECT json FROM catalogue ORDER BY crawled_at DESC').map((r) => JSON.parse(r.json));
+    return this.db.all('SELECT json FROM catalogue ORDER BY crawled_at DESC').map((r) => {
+      const it = JSON.parse(r.json);
+      // 判準改版前收進來的品項也一併標示；不刪除，只供清單隱藏
+      return { ...it, eraVerdict: acceptEra(it).verdict };
+    });
+  }
+
+  /**
+   * 尚未上傳雲端的新見出（僅戰前品）。以 first_seen＋id 為游標分批取出；
+   * 初次使用只回溯 14 日，避免把整個舊目錄一次送出
+   */
+  finds(size = 200) {
+    const [at, id] = String(this.db.getMeta('finds_cursor', `${this.now() - 14 * 86400000}|`)).split('|');
+    const rows = this.db.all("SELECT * FROM items WHERE first_seen > ? OR (first_seen = ? AND id > ?) ORDER BY first_seen, id LIMIT ?", Number(at), Number(at), id, size);
+    const finds = rows
+      .filter((r) => r.availability === 'available' && acceptEra(r).ok)
+      .map((r) => ({ id: r.id, doc: toDoc({ id: r.id, title: r.title, price: r.price, url: r.url, year: r.year, era: r.era, sellerName: r.seller, coverImage: r.cover, description: r.description, addedAt: r.first_seen }) }))
+      .filter((f) => f.doc);
+    const last = rows[rows.length - 1];
+    return { finds, cursor: last ? `${last.first_seen}|${last.id}` : null };
+  }
+
+  ackFinds(cursor) {
+    if (!/^\d+\|.+$/.test(String(cursor))) throw new Error('游標不正確');
+    this.db.setMeta('finds_cursor', String(cursor));
   }
 
   catalogueSave({ upserts = [], removes = [] }) {

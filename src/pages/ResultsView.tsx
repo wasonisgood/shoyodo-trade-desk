@@ -24,6 +24,8 @@ function usePersistentState<T>(key: string, initial: T): [T, (v: T | ((p: T) => 
 interface Props {
   items: CrawledItem[];
   booklists: Booklist[];
+  prewarOnly: boolean; // 年代上限在 1945 以前
+  keepUndated: boolean;
   selectedListId: string; // 'all' 或書單 id
   onSelectList: (id: string) => void;
   onRenameList: (id: string, name: string) => void;
@@ -38,6 +40,8 @@ interface Props {
 
 export const ResultsView: React.FC<Props> = ({
   items: allItems,
+  prewarOnly,
+  keepUndated,
   booklists,
   selectedListId,
   onSelectList,
@@ -52,14 +56,24 @@ export const ResultsView: React.FC<Props> = ({
 }) => {
   const { t } = useI18n();
 
+  // 判準改版前收進來的戰後品預設隱藏；留書與候補是使用者親自挑的，照常顯示
+  const [showOffEra, setShowOffEra] = usePersistentState<boolean>('showOffEra', false);
+  const isOffEra = (it: CrawledItem) =>
+    prewarOnly && !it.bookmarked && !it.isProspect && (it.eraVerdict === 'postwar' || (!keepUndated && it.eraVerdict === 'unknown'));
+
   // 先依書單收窄，其餘篩選與計數都以此為母體
-  const items = useMemo(
+  const listed = useMemo(
     () => {
       if (selectedListId === 'all') return allItems;
       if (selectedListId === '__public__') return allItems.filter((it) => it.isPublic);
       return allItems.filter((it) => (it.listIds || []).includes(selectedListId));
     },
     [allItems, selectedListId]
+  );
+  const offEraCount = listed.filter(isOffEra).length;
+  const items = useMemo(
+    () => (showOffEra ? listed : listed.filter((it) => !isOffEra(it))),
+    [listed, showOffEra, prewarOnly, keepUndated]
   );
   const publicAllCount = allItems.filter((it) => it.isPublic).length;
   const listCount = (id: string) => allItems.filter((it) => (it.listIds || []).includes(id)).length;
@@ -543,6 +557,19 @@ export const ResultsView: React.FC<Props> = ({
           </div>
 
           {/* 列表成果展示 */}
+          {offEraCount > 0 && (
+            <p className="small muted">
+              {t(showOffEra ? 'cat.offEraShown' : 'cat.offEra', { n: offEraCount })}{' '}
+              <button
+                className="linklike"
+                style={{ textDecoration: 'underline', color: 'var(--ai)' }}
+                onClick={() => setShowOffEra(!showOffEra)}
+              >
+                {t(showOffEra ? 'cat.offEraHide' : 'cat.offEraShow')}
+              </button>
+            </p>
+          )}
+
           {filteredItems.length === 0 ? (
             <div style={{ padding: '60px 0', textAlign: 'center' }}>
               <p className="empty" style={{ margin: '0 0 8px' }}>{t('cat.empty')}</p>

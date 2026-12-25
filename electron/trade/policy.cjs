@@ -3,6 +3,7 @@
  * 無在庫模式：上架當下書仍在來源賣家手上，賣出後才採購。因此除了毛利，還必須確認「賣出時真的買得到」。
  */
 const { toHalf } = require('./features.cjs');
+const { judgeEra } = require('./era.cjs');
 
 const DEFAULT_SETTINGS = {
   mode: 'assist', // manual：只估價；assist：自動選品並產生草稿；auto：合格者自動上架
@@ -58,7 +59,8 @@ function decide(item, val, s) {
   const text = toHalf(`${item.title} ${item.description || ''}`);
   if (item.availability === 'sold' || item.availability === 'gone') hard.push('source_sold');
   if ((s.excludeWords || []).some((w) => w && text.includes(toHalf(w)))) hard.push('excluded_word');
-  if (item.year && item.year > s.maxYear) hard.push('too_recent');
+  // 讀不出年份但看得出是戰後製品（談戰前的書、復刻、DVD 等）一樣不選
+  if ((item.year && item.year > s.maxYear) || (s.maxYear <= 1945 && judgeEra(item, { trusted: item.source === 'kosho' }).verdict === 'postwar')) hard.push('too_recent');
   if (price.costJpy > s.maxCostJpy) hard.push('over_budget');
   if (price.floorJpy > val.mid) hard.push('no_margin');
   if (item.saleType === 'auction') soft.push('auction');

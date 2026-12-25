@@ -20,6 +20,7 @@ export interface CrawledItem {
   author?: string;
   publisher?: string;
   publishYear?: number | null;
+  eraVerdict?: 'prewar' | 'postwar' | 'unknown'; // 戰前判定（electron/trade/era.cjs）
   eraString?: string; // e.g. "昭和14年 (1939)"
   price: number; // JPY
   shippingNote?: string;
@@ -98,6 +99,7 @@ export interface CrawlerConfig {
   maxPrice: number; // e.g. 1500
   intervalMinutes: number; // e.g. 30
   autoRun: boolean;
+  keepUndated?: boolean; // 看不出是否為戰前者也收（預設不收）
   onlyInStock: boolean;
   notifyOnNewFinds: boolean;
 }

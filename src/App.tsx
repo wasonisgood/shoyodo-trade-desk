@@ -592,6 +592,8 @@ export const App: React.FC = () => {
           source: item.source,
           externalUrl: item.externalUrl,
           coverImage: item.coverImage,
+          sellerName: item.sellerName,
+          description: item.description,
           addedAt: Date.now(),
           status: 'candidate',
         });
@@ -614,7 +616,7 @@ export const App: React.FC = () => {
       forSale: false,
     };
 
-    const updated = await (window as any).bridgeControl?.promoteToBook(bookEntry);
+    const updated = await (window as any).bridgeControl?.promoteToBook(bookEntry, item.id);
     if (!updated) return;
     setBridgeData(updated);
 
@@ -673,6 +675,8 @@ export const App: React.FC = () => {
           <div className="page-view-transition">
             <ResultsView
               items={items}
+              prewarOnly={config.maxYear <= 1945}
+              keepUndated={config.keepUndated === true}
               booklists={booklists}
               selectedListId={selectedListId}
               onSelectList={setSelectedListId}

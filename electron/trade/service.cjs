@@ -83,6 +83,18 @@ class TradeService {
     });
   }
 
+  /** 古本屋「往舊的方向補走」的進度，跨次保存 */
+  koshoDeep() {
+    const pages = this.db.getMeta('kosho_deep', {});
+    return {
+      get: (k) => pages[k],
+      set: (k, page) => {
+        pages[k] = page;
+        this.db.setMeta('kosho_deep', pages);
+      },
+    };
+  }
+
   /** 巡行結束後的商賣流程；同時間只跑一次 */
   afterCrawl(items, config) {
     const r = this.pipeline.ingest(this.markWishes(items));
@@ -200,6 +212,8 @@ const METHODS = {
   },
   setApiKey: (s, key) => s.setApiKey(key),
   testAi: (s) => createAppraiser({ apiKey: s.apiKey(), model: s.pipeline.settings().aiModel }).test(),
+  finds: (s) => s.pipeline.finds(),
+  ackFinds: (s, cursor) => s.pipeline.ackFinds(cursor),
   catalogueLoad: (s) => s.pipeline.catalogueLoad(),
   catalogueSave: (s, delta) => s.pipeline.catalogueSave(delta || {}),
   googleSignIn: (s, config) => s.googleSignIn(config),

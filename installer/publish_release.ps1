@@ -1,4 +1,4 @@
-# 將 installer\publish 內的 latest.json 與安裝檔發佈為 GitHub Release v<版本>
+﻿# 將 installer\publish 內的 latest.json 與安裝檔發佈為 GitHub Release v<版本>
 # 先執行 build_installer.ps1；需已登入 gh（gh auth login）
 param([switch]$Draft)
 $ErrorActionPreference = 'Stop'

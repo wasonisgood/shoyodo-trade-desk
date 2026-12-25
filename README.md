@@ -12,7 +12,8 @@
 
 | 階段 | 作法 | 程式 |
 |---|---|---|
-| 巡行 | 依新着順走查，整頁都已收載時提早結束 | `electron/browserCrawlerEngine.cjs` |
+| 巡行 | 依新着順走查，整頁都已收載時提早結束；古本屋另每次往較早上架的方向補走兩頁 | `electron/browserCrawlerEngine.cjs` |
+| 戰前判定 | ヤフオク、メルカリ沒有出版年篩選，須有戰前證據（年份、用語）才收；談戰前的戰後書、復刻、DVD 剔除 | `electron/trade/era.cjs` |
 | 估價 | 三種估計在對數價格上依變異數倒數加權，輸出八成區間與信心 | `electron/trade/valuation.cjs` |
 | ・相場比對 | 以題名相似度與年代找相近的成交與開價 | |
 | ・統計迴歸 | 可逐筆更新的 ridge 迴歸，31 個特徵 | `electron/trade/features.cjs` |
@@ -40,8 +41,9 @@ AI 鑑定的憑證二擇一：在終端機執行 `ant auth login`，或在「商
 ## 資料
 
 - `%APPDATA%\shoyodo-trade-desk\trade.db`：SQLite，收載、相場、估價、上架、採購。
+- 候補與新見出的戰前品：登入商店期間共享到 Firestore `prospects`（僅管理者可讀寫），網站帳房與遠端 MCP 都讀得到；離線時的動作先排隊，登入後補送。
 - 訂單只存採購所需欄位，買家姓名、地址、電話不存入本機。
-- 藏書與許願單沿用共享檔 `shoyodo-shared-data.json`。
+- 藏書沿用共享檔；「尋找中」的許願登入後自雲端取得（只取書名與預算），存於 `shoyodo-shared-data.json`。
 
 ## 開發與增量編譯
 
@@ -77,6 +79,12 @@ node scripts/probe/app-live.cjs probe-out --crawl
 
 ```powershell
 node scripts/probe/catalogue-persist.cjs probe-out/persist
+```
+
+檢查年代判定在實際搜尋結果上的表現：
+
+```powershell
+node scripts/probe/era-live.cjs 教科書 台湾
 ```
 
 ## 發版
