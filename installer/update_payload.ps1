@@ -1,4 +1,4 @@
-# Apply .build-cache\delta.json (written by scripts\build-incremental.mjs) to app-payload.zip.
+﻿# Apply .build-cache\delta.json (written by scripts\build-incremental.mjs) to app-payload.zip.
 # Unchanged entries keep their compressed bytes. ASCII only: PowerShell 5.1 reads BOM-less files as ANSI.
 $ErrorActionPreference = 'Stop'
 $rootDir = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)

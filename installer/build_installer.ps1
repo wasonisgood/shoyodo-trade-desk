@@ -1,4 +1,4 @@
-param(
+﻿param(
     # 重新由 release\win-unpacked 打包 app-payload.zip（先執行 npm run dist 產生 win-unpacked）
     [switch]$RebuildPayload
 )
